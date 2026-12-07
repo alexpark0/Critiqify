@@ -2,8 +2,8 @@ import "./Videos.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
-import { createClient } from "@supabase/supabase-js";
 import { isDemoMode } from "../demo/demoMode.js";
+import { ensureSession, supabase } from "../lib/supabase.js";
 import {
   LOG_COPY,
   deletePrompt,
@@ -24,11 +24,6 @@ import {
   readScoreStore,
   summarizePractice,
 } from "../practice/practiceStats.js";
-
-const supabaseUrl = "https://dciyttpbryiswtotblbz.supabase.co";
-const supabaseKey =
-  "sb_publishable_mWYgc6UT2RSMdpQc8L193A_svC6fGND";
-const supabase = createClient(supabaseUrl, supabaseKey);
 
 const SCORE_LABELS = [
   ["Cadence", "cadence"],
@@ -285,6 +280,8 @@ const Logs = () => {
     requestRef.current = requestId;
     setStatus("loading");
     try {
+      // Row-level security returns only this browser's own logs.
+      await ensureSession();
       const { data, error } = await supabase.from("videos").select("*");
       if (requestId !== requestRef.current) return;
       if (error || data === null) {

@@ -1,3 +1,4 @@
+import { MAX_RECORDING_BYTES } from "../lib/supabaseConfig.js";
 import { GEMINI_MODEL } from "./geminiEnv.js";
 
 /**
@@ -10,8 +11,18 @@ export const INLINE_VIDEO_MAX_BYTES = 10 * 1024 * 1024;
 /** How long to wait for a Files API upload to leave PROCESSING. */
 export const FILE_PROCESS_TIMEOUT_MS = 5 * 60 * 1000;
 
-/** Free-tier Gemini Files API limit per video. */
-export const FILE_API_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/**
+ * Largest recording Critiqify sends to the Files API. Gemini accepts 2 GB,
+ * but the proxy caps uploads well below that so one visitor can't fill the
+ * project's file storage. Keep this equal to the proxy's maxUploadBytes.
+ */
+export const FILE_API_MAX_BYTES = MAX_RECORDING_BYTES;
+
+/**
+ * `error.status` values the Gemini proxy uses for its own refusals, as
+ * opposed to errors relayed from Gemini (supabase/functions/gemini).
+ */
+const PROXY_CODES = ["CRITIQIFY_SESSION", "CRITIQIFY_LIMIT", "CRITIQIFY_CONFIG", "CRITIQIFY_REJECTED"];
 
 export const CATEGORY_ORDER = [
   "Cadence (pacing)",
@@ -55,12 +66,26 @@ export function normalizeVideoMimeType(type) {
   return "video/webm";
 }
 
-export function missingKeyMessage(action) {
-  return `Add a Gemini API key before ${action}. Create one at ${KEY_URL}, set VITE_API_KEY in .env, and restart the dev server.`;
+export function missingKeyMessage(action = "using Gemini") {
+  return `The Critiqify server has no Gemini API key, so it can't help with ${action}. Create a key at ${KEY_URL}, store it with \`supabase secrets set GEMINI_API_KEY=...\`, and redeploy the gemini function.`;
 }
 
 export function rejectedKeyMessage() {
-  return `The Gemini API key was rejected. It may be invalid or expired. Create a new key at ${KEY_URL}, update VITE_API_KEY in .env, and restart the dev server.`;
+  return `Gemini rejected the server's API key. It may be invalid or expired. Create a new key at ${KEY_URL} and update it with \`supabase secrets set GEMINI_API_KEY=...\`.`;
+}
+
+export function sessionMessage() {
+  return "Couldn't verify your Critiqify session. Reload the page and try again.";
+}
+
+export function limitMessage() {
+  return "You've reached Critiqify's Gemini usage limit. Try again later.";
+}
+
+/** The proxy's refusal code in an SDK or fetch error, or "". */
+export function proxyErrorCode(error) {
+  const text = typeof error === "string" ? error : extractMessage(error);
+  return PROXY_CODES.find((code) => text.includes(code)) || "";
 }
 
 export function uploadMessage() {
@@ -68,7 +93,8 @@ export function uploadMessage() {
 }
 
 export function tooLargeMessage() {
-  return "This recording is larger than Gemini's 2 GB upload limit. Record a shorter answer and try again.";
+  const megabytes = Math.floor(FILE_API_MAX_BYTES / (1024 * 1024));
+  return `This recording is larger than Critiqify's ${megabytes} MB upload limit. Record a shorter answer and try again.`;
 }
 
 export function modelMessage() {
@@ -95,6 +121,10 @@ export function titleForKind(kind) {
       return "Video still processing";
     case "quota":
       return "Gemini rate limit";
+    case "limit":
+      return "Usage limit reached";
+    case "session":
+      return "Session expired";
     case "model_missing":
       return "Gemini model not available";
     case "model":
@@ -150,6 +180,9 @@ export function geminiHttpStatus(error) {
 
 export function isRetryableGeminiError(error) {
   if (!error || error?.name === "AbortError" || error instanceof CritiqueError) return false;
+  // The proxy's own refusals (rate limit, session, config) give the same
+  // answer on every retry.
+  if (proxyErrorCode(error)) return false;
   if (RETRYABLE_STATUSES.has(geminiHttpStatus(error))) return true;
   const message = extractMessage(error).toLowerCase();
   return /resource_exhausted|unavailable|overloaded|rate limit|too many requests|internal error/.test(
@@ -427,6 +460,26 @@ export function toCritiqueError(error) {
   const status = geminiHttpStatus(error);
   const reason = apiErrorText(message);
   const detail = [status ? `HTTP ${status}` : "", reason || message].filter(Boolean).join(" — ");
+  const proxyCode = proxyErrorCode(message);
+  if (proxyCode === "CRITIQIFY_SESSION") {
+    return new CritiqueError("session", sessionMessage(), { detail });
+  }
+  if (proxyCode === "CRITIQIFY_LIMIT") {
+    return new CritiqueError("limit", reason && !reason.startsWith("{") ? reason : limitMessage(), {
+      detail,
+      retryable: false,
+    });
+  }
+  if (proxyCode === "CRITIQIFY_CONFIG") {
+    return new CritiqueError("missing_key", missingKeyMessage(), { detail });
+  }
+  if (proxyCode === "CRITIQIFY_REJECTED") {
+    return new CritiqueError(
+      "model",
+      `Critiqify's server refused this request.${reason && !reason.startsWith("{") ? ` ${reason}` : ""}`,
+      { detail, retryable: false },
+    );
+  }
   if (isAuthFailure(message, status) || isAuthFailure(reason, status)) {
     return new CritiqueError("auth", rejectedKeyMessage(), { detail });
   }

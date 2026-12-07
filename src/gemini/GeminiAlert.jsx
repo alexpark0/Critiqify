@@ -5,6 +5,7 @@ const KEY_URL = "https://aistudio.google.com/apikey";
 const RATE_LIMIT_URL = "https://aistudio.google.com/docs/rate-limits";
 
 const GeminiAlert = ({ kind, message, detail = "", onRetry, retryLabel = "Try again" }) => {
+  // Both point at the server's GEMINI_API_KEY secret, not anything in the browser.
   const needsKey = kind === "missing_key" || kind === "auth";
   const needsQuota = kind === "quota";
 

@@ -7,7 +7,16 @@
  * returns a normal response. Critique requests still lower thinking so those
  * tokens do not eat the output limit.
  */
+import { SUPABASE_URL } from "../lib/supabaseConfig.js";
+
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+/**
+ * Every Gemini request goes through the `gemini` Supabase Edge Function
+ * (supabase/functions/gemini). It holds the API key, checks the caller's
+ * Supabase session, and rate-limits each user. The key is never in the bundle.
+ */
+export const GEMINI_PROXY_URL = `${SUPABASE_URL}/functions/v1/gemini`;
 
 function readEnv(name) {
   const viteEnv = import.meta.env;
@@ -20,10 +29,6 @@ function readEnv(name) {
     return nodeProcess.env[name].trim();
   }
   return "";
-}
-
-export function geminiApiKey() {
-  return readEnv("VITE_API_KEY");
 }
 
 export function isMockGemini() {

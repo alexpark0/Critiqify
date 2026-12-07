@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { teleprompterView } from "../record/teleprompter.js";
-import { createGeminiClient } from "./geminiClient.js";
+import { createGeminiClient, geminiHttpOptions } from "./geminiClient.js";
 import { toCritiqueError } from "./critiqueFormat.js";
 import { GEMINI_MODEL, isMockGemini } from "./geminiEnv.js";
 import {
@@ -38,10 +38,11 @@ const SampleQuestion = ({
         await new Promise((resolve) => setTimeout(resolve, 400));
         text = mockSampleQuestion(current);
       } else {
-        const ai = createGeminiClient("generating a question");
+        const ai = createGeminiClient();
         const response = await ai.models.generateContent({
           model: GEMINI_MODEL,
           contents: sampleQuestionPrompt(current, question),
+          config: { maxOutputTokens: 1024, httpOptions: await geminiHttpOptions() },
         });
         text = typeof response.text === "string" ? response.text.trim() : "";
         if (!text) {

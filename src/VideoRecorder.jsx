@@ -1,17 +1,16 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { createClient } from "@supabase/supabase-js";
 import { Link } from "react-router-dom";
 import { DEMO_VIDEO_SRC } from "./demo/demoMode.js";
 import { normalizeVideoMimeType } from "./gemini/critiqueFormat.js";
 import SampleQuestion from "./gemini/SampleQuestion.jsx";
+import { ensureSession, isPolicyRejection, supabase } from "./lib/supabase.js";
+import { MAX_RECORDING_BYTES, VIDEOS_BUCKET } from "./lib/supabaseConfig.js";
 import RecordedPlayer from "./playback/RecordedPlayer.jsx";
 
-const supabaseUrl = "https://dciyttpbryiswtotblbz.supabase.co";
-const supabaseKey =
-  "sb_publishable_mWYgc6UT2RSMdpQc8L193A_svC6fGND";
-const supabase = createClient(supabaseUrl, supabaseKey);
 const mimeType = "video/webm";
+const SAVE_LIMIT_MESSAGE =
+  "Couldn't save this recording. You may have reached the limit of 20 saves per hour or 200 in total.";
 
 function formatStamp(now = new Date()) {
   const month = now.getMonth() + 1;
@@ -270,13 +269,14 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     media.stop();
   };
 
-  async function storeData(url, noteText, stamp) {
+  async function storeData(userId, url, noteText, stamp) {
     const { error: insertError } = await supabase.from("videos").insert({
+      user_id: userId,
       date: stamp,
       link: url,
       notes: noteText,
     });
-    return !insertError;
+    return insertError;
   }
 
   async function uploadVideo(file, noteText) {
@@ -285,25 +285,48 @@ const VideoRecorder = forwardRef(function VideoRecorder(
       setSaveError("Record a video before saving.");
       return;
     }
+    if (file.size > MAX_RECORDING_BYTES) {
+      setSaveState("error");
+      setSaveError(
+        `This recording is larger than the ${Math.floor(MAX_RECORDING_BYTES / (1024 * 1024))} MB save limit.`,
+      );
+      return;
+    }
     setSaveState("saving");
     setSaveError("");
     try {
+      let session;
+      try {
+        session = await ensureSession();
+      } catch {
+        setSaveState("error");
+        setSaveError("Couldn't start a Critiqify session. Reload the page and try again.");
+        return;
+      }
+      // Storage policies only let a user write inside their own folder.
+      const path = `${session.user.id}/${date}.webm`;
       const { error: uploadError } = await supabase.storage
-        .from("videos")
-        .upload(`${date}.webm`, file);
+        .from(VIDEOS_BUCKET)
+        .upload(path, file, { contentType: normalizeVideoMimeType(file.type), upsert: false });
       if (uploadError) {
         setSaveState("error");
         setSaveError(
-          "Couldn't upload this recording. The storage service may be unavailable.",
+          isPolicyRejection(uploadError)
+            ? SAVE_LIMIT_MESSAGE
+            : "Couldn't upload this recording. The storage service may be unavailable.",
         );
         return;
       }
-      const vidURL = `${supabaseUrl}/storage/v1/object/public/videos/${date}.webm`;
-      const stored = await storeData(vidURL, noteText ?? "", date);
-      if (!stored) {
+      const vidURL = supabase.storage.from(VIDEOS_BUCKET).getPublicUrl(path).data.publicUrl;
+      const insertError = await storeData(session.user.id, vidURL, noteText ?? "", date);
+      if (insertError) {
+        // Don't leave an orphaned file behind if the log row was refused.
+        await supabase.storage.from(VIDEOS_BUCKET).remove([path]).catch(() => {});
         setSaveState("error");
         setSaveError(
-          "The video uploaded, but saving the notes failed. Try again.",
+          isPolicyRejection(insertError)
+            ? SAVE_LIMIT_MESSAGE
+            : "The video uploaded, but saving the notes failed. Try again.",
         );
         return;
       }
