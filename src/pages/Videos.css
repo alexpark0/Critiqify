@@ -272,3 +272,14 @@
     width: min(100% - 20px, 1100px);
   }
 }
+
+.data-controls {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  max-width: 720px;
+}
+
+.data-controls h2 {
+  font-size: 1.25rem;
+}

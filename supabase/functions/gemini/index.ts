@@ -13,7 +13,7 @@
 // auth.getUser, which works with both legacy JWT secrets and signing keys and
 // lets CORS preflights through.
 
-import { createClient } from "npm:@supabase/supabase-js@2.47.12";
+import { createClient } from "npm:@supabase/supabase-js@2.58.0";
 import {
   DEFAULT_MODEL,
   GEMINI_ORIGIN,

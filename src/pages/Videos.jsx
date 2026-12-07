@@ -4,6 +4,10 @@ import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { isDemoMode } from "../demo/demoMode.js";
 import { ensureSession, supabase } from "../lib/supabase.js";
+import { RECORDING_RETENTION_DAYS } from "../lib/supabaseConfig.js";
+import { isBucketLink, playbackUrl, signRecordingUrls } from "../logs/recordingUrls.js";
+import { DELETE_ALL_COPY, deleteMyData } from "../privacy/deleteMyData.js";
+import { videoTypeForUrl } from "../record/recordingFormat.js";
 import {
   LOG_COPY,
   deletePrompt,
@@ -67,6 +71,7 @@ function notesFieldId(actionKey) {
 
 function LogCard({
   video,
+  playUrl,
   demo,
   broken,
   editing,
@@ -91,21 +96,31 @@ function LogCard({
   return (
     <article className="log-card" aria-busy={pending}>
       <h2>Date: {when}</h2>
-      {video.link ? (
+      {playUrl ? (
         broken ? (
           <p className="status status-error" role="alert">
             This recording could not be played.
           </p>
         ) : (
           <video
+            key={playUrl}
             className="log-video"
             controls
             preload="metadata"
-            onError={() => onBroken(actionKey)}
+            onError={() => onBroken(video)}
           >
-            <source src={video.link} type="video/webm" />
+            <source src={playUrl} type={videoTypeForUrl(video.link)} />
           </video>
         )
+      ) : video.link && !video.localOnly ? (
+        <p className="status status-error" role="alert">
+          This recording could not be loaded.
+        </p>
+      ) : video.link ? (
+        <p className="log-local-note">
+          The recording for this take is no longer stored. Its scores are
+          still saved on this device.
+        </p>
       ) : (
         <p className="log-local-note">
           Scores for this take are saved on this device. Save the recording to
@@ -233,6 +248,7 @@ LogCard.propTypes = {
       average: PropTypes.number,
     }),
   }).isRequired,
+  playUrl: PropTypes.string.isRequired,
   demo: PropTypes.bool.isRequired,
   broken: PropTypes.bool.isRequired,
   editing: PropTypes.bool.isRequired,
@@ -262,6 +278,10 @@ const Logs = () => {
   const [videos, setVideos] = useState([]);
   const [status, setStatus] = useState(demo ? "ready" : "loading");
   const [brokenLinks, setBrokenLinks] = useState({});
+  const [playUrls, setPlayUrls] = useState({});
+  const [deleteAllState, setDeleteAllState] = useState("idle");
+  const [deleteAllMessage, setDeleteAllMessage] = useState(null);
+  const resignedRef = useRef(new Set());
   const [, setScoreRevision] = useState(0);
   const [editingKey, setEditingKey] = useState(null);
   const [draft, setDraft] = useState("");
@@ -289,6 +309,12 @@ const Logs = () => {
         setStatus("error");
         return;
       }
+      // The bucket is private: each recording plays through a signed URL.
+      const urls = await signRecordingUrls(supabase, data);
+      if (requestId !== requestRef.current) return;
+      resignedRef.current = new Set();
+      setBrokenLinks({});
+      setPlayUrls(urls);
       setVideos(data);
       setStatus("ready");
     } catch {
@@ -325,6 +351,51 @@ const Logs = () => {
     records: demo || status !== "loading" ? records : [],
   });
   const showSummary = demo || status !== "loading";
+
+  // Signed URLs expire after an hour. The first time a stored recording
+  // fails to play, sign it again before calling it broken.
+  const handleBroken = async (video) => {
+    const actionKey = logActionKey(video);
+    if (!demo && isBucketLink(video.link) && !resignedRef.current.has(actionKey)) {
+      resignedRef.current.add(actionKey);
+      const fresh = await signRecordingUrls(supabase, [video]);
+      if (fresh[video.link]) {
+        setPlayUrls((current) => ({ ...current, ...fresh }));
+        return;
+      }
+    }
+    setBrokenLinks((current) => ({ ...current, [actionKey]: true }));
+  };
+
+  const handleDeleteAll = async () => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setDeleteAllState("deleting");
+    setDeleteAllMessage(null);
+    setNotice("");
+    setPageError("");
+    try {
+      const result = await deleteMyData({ client: supabase });
+      if (!result.ok) {
+        setDeleteAllMessage({ ok: false, text: result.message });
+        // Some recordings may be gone already. Show what is left.
+        if (result.removedFiles) getVideos();
+        return;
+      }
+      setVideos([]);
+      setPlayUrls({});
+      setBrokenLinks({});
+      setEditingKey(null);
+      setConfirmKey(null);
+      setCardError(null);
+      setCardNotice(null);
+      setScoreRevision((value) => value + 1);
+      setDeleteAllMessage({ ok: true, text: result.message });
+    } finally {
+      pendingRef.current = false;
+      setDeleteAllState("idle");
+    }
+  };
 
   const startEdit = (video) => {
     if (pendingRef.current) return;
@@ -513,6 +584,7 @@ const Logs = () => {
                 <LogCard
                   key={video.key}
                   video={video}
+                  playUrl={playbackUrl(video, playUrls)}
                   demo={demo}
                   broken={Boolean(brokenLinks[actionKey])}
                   editing={editingKey === actionKey}
@@ -524,12 +596,7 @@ const Logs = () => {
                   notice={
                     cardNotice?.key === actionKey ? cardNotice.message : ""
                   }
-                  onBroken={(key) =>
-                    setBrokenLinks((current) => ({
-                      ...current,
-                      [key]: true,
-                    }))
-                  }
+                  onBroken={handleBroken}
                   onDraft={setDraft}
                   onEdit={startEdit}
                   onCancelEdit={cancelEdit}
@@ -542,6 +609,64 @@ const Logs = () => {
             })
           : null}
       </div>
+      {!demo ? (
+        <section className="data-controls" aria-labelledby="data-controls-heading">
+          <h2 id="data-controls-heading">Your data</h2>
+          <p>
+            Saved recordings and logs are deleted automatically after{" "}
+            {RECORDING_RETENTION_DAYS} days. The{" "}
+            <Link to="/privacy">privacy notice</Link> explains where your
+            recordings go.
+          </p>
+          {deleteAllState === "idle" ? (
+            <div className="log-actions">
+              <button
+                type="button"
+                className="button-danger"
+                onClick={() => {
+                  setDeleteAllMessage(null);
+                  setDeleteAllState("confirming");
+                }}
+                disabled={pendingKey !== null}
+              >
+                Delete all my data
+              </button>
+            </div>
+          ) : (
+            <div className="log-confirm">
+              <p id="delete-all-confirm">{DELETE_ALL_COPY.prompt}</p>
+              <div className="log-actions">
+                <button
+                  type="button"
+                  className="button-danger"
+                  onClick={handleDeleteAll}
+                  disabled={deleteAllState === "deleting"}
+                  aria-describedby="delete-all-confirm"
+                >
+                  {deleteAllState === "deleting" ? "Deleting…" : "Delete everything"}
+                </button>
+                <button
+                  type="button"
+                  className="button-quiet"
+                  onClick={() => setDeleteAllState("idle")}
+                  disabled={deleteAllState === "deleting"}
+                  autoFocus
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+          {deleteAllMessage ? (
+            <p
+              className={`status ${deleteAllMessage.ok ? "status-ok" : "status-error"}`}
+              role={deleteAllMessage.ok ? "status" : "alert"}
+            >
+              {deleteAllMessage.text}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 };

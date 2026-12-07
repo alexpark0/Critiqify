@@ -391,3 +391,28 @@ button.timeline-marker:focus-visible .marker-tip {
     padding: 10px 12px 12px;
   }
 }
+
+.recording-notice {
+  margin: 16px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-bright);
+}
+
+.recording-notice h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.recording-notice ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.2rem;
+  color: var(--text-soft);
+  text-align: left;
+}
+
+.recording-notice li {
+  margin-bottom: 0.35rem;
+  line-height: 1.5;
+}
