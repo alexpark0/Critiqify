@@ -5,12 +5,23 @@ import { DEMO_VIDEO_SRC } from "./demo/demoMode.js";
 import { normalizeVideoMimeType } from "./gemini/critiqueFormat.js";
 import SampleQuestion from "./gemini/SampleQuestion.jsx";
 import { ensureSession, isPolicyRejection, supabase } from "./lib/supabase.js";
-import { MAX_RECORDING_BYTES, VIDEOS_BUCKET } from "./lib/supabaseConfig.js";
+import {
+  MAX_RECORDING_BYTES,
+  SAVES_PER_HOUR,
+  STORAGE_QUOTA_MB,
+  VIDEOS_BUCKET,
+} from "./lib/supabaseConfig.js";
 import RecordedPlayer from "./playback/RecordedPlayer.jsx";
+import { hasConsent, recordConsent } from "./privacy/consent.js";
+import RecordingNotice from "./privacy/RecordingNotice.jsx";
+import {
+  fileExtensionFor,
+  looksLikeRecording,
+  pickRecorderMimeType,
+  recordingTypeFor,
+} from "./record/recordingFormat.js";
 
-const mimeType = "video/webm";
-const SAVE_LIMIT_MESSAGE =
-  "Couldn't save this recording. You may have reached the limit of 20 saves per hour or 200 in total.";
+const SAVE_LIMIT_MESSAGE = `Couldn't save this recording. You may have reached a storage limit (${SAVES_PER_HOUR} saves per hour or ${STORAGE_QUOTA_MB} MB in total). Delete older recordings on the Logs page and try again.`;
 
 function formatStamp(now = new Date()) {
   const month = now.getMonth() + 1;
@@ -26,15 +37,14 @@ function stopStream(stream) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-async function hasWebmHeader(blob) {
-  const header = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-  return (
-    header.length === 4 &&
-    header[0] === 0x1a &&
-    header[1] === 0x45 &&
-    header[2] === 0xdf &&
-    header[3] === 0xa3
-  );
+async function readHeader(blob) {
+  return new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+}
+
+function supportedRecorderType() {
+  const recorder = window.MediaRecorder;
+  if (typeof recorder?.isTypeSupported !== "function") return "";
+  return pickRecorderMimeType((type) => recorder.isTypeSupported(type));
 }
 
 const VideoRecorder = forwardRef(function VideoRecorder(
@@ -65,6 +75,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
   const [saveState, setSaveState] = useState("idle");
   const [saveError, setSaveError] = useState("");
   const [isRequesting, setIsRequesting] = useState(false);
+  const [consented, setConsented] = useState(() => hasConsent());
   const [elapsed, setElapsed] = useState(0);
   const [playbackSeconds, setPlaybackSeconds] = useState(0);
   const requestingRef = useRef(false);
@@ -149,7 +160,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     setSaveError("");
     if (!("MediaRecorder" in window) || !navigator.mediaDevices?.getUserMedia) {
       setError(
-        "This browser doesn't support recording. Try Chrome, Edge, or Firefox.",
+        "This browser doesn't support recording. Try a current version of Chrome, Edge, Firefox, or Safari.",
       );
       return;
     }
@@ -196,6 +207,13 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     }
   };
 
+  const acceptNoticeAndOpenCamera = () => {
+    // If storage is blocked, consent still holds for this visit.
+    recordConsent();
+    setConsented(true);
+    getCameraPermission();
+  };
+
   const startRecording = () => {
     if (!streamRef.current) {
       setError("Turn the camera on before recording.");
@@ -204,7 +222,11 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     setError("");
     chunksRef.current = [];
     try {
-      const media = new MediaRecorder(streamRef.current, { mimeType });
+      // WebM where the browser supports it, MP4 otherwise (Safari, iOS).
+      const preferredType = supportedRecorderType();
+      const media = preferredType
+        ? new MediaRecorder(streamRef.current, { mimeType: preferredType })
+        : new MediaRecorder(streamRef.current);
       recorderRef.current = media;
       let settled = false;
       const settleRecording = async () => {
@@ -212,12 +234,14 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         settled = true;
         if (!mountedRef.current) return;
         const chunks = chunksRef.current.splice(0);
-        const recordedType = normalizeVideoMimeType(media.mimeType || mimeType);
-        const videoBlob = new Blob(chunks, { type: recordedType });
+        const rawBlob = new Blob(chunks);
         releasePreview();
         setPermission(false);
         setRecordingStatus("inactive");
-        if (videoBlob.size < 256 || !(await hasWebmHeader(videoBlob))) {
+        const header = await readHeader(rawBlob);
+        const recordedType = recordingTypeFor(header, media.mimeType || preferredType);
+        const videoBlob = new Blob(chunks, { type: recordedType });
+        if (videoBlob.size < 256 || !looksLikeRecording(header, recordedType)) {
           if (!mountedRef.current) return;
           setError("The recording didn't finish. Try again.");
           onRecordingReady?.(null);
@@ -225,7 +249,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         }
         const stamp = formatStamp();
         const videoUrl = URL.createObjectURL(videoBlob);
-        const file = new File([videoBlob], `${stamp}.webm`, {
+        const file = new File([videoBlob], `${stamp}.${fileExtensionFor(recordedType)}`, {
           type: recordedType,
         });
         if (!mountedRef.current) {
@@ -304,7 +328,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         return;
       }
       // Storage policies only let a user write inside their own folder.
-      const path = `${session.user.id}/${date}.webm`;
+      const path = `${session.user.id}/${date}.${fileExtensionFor(file.type)}`;
       const { error: uploadError } = await supabase.storage
         .from(VIDEOS_BUCKET)
         .upload(path, file, { contentType: normalizeVideoMimeType(file.type), upsert: false });
@@ -317,6 +341,9 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         );
         return;
       }
+      // The bucket is private, so this URL doesn't play anything. It's the
+      // log's stable identifier (local scores match on it), and the Logs
+      // page derives the storage path from it to create signed URLs.
       const vidURL = supabase.storage.from(VIDEOS_BUCKET).getPublicUrl(path).data.publicUrl;
       const insertError = await storeData(session.user.id, vidURL, noteText ?? "", date);
       if (insertError) {
@@ -381,8 +408,11 @@ const VideoRecorder = forwardRef(function VideoRecorder(
           onTimeUpdate={setPlaybackSeconds}
         />
       )}
+      {!demo && !consented && !permission && recordingStatus !== "recording" ? (
+        <RecordingNotice onAccept={acceptNoticeAndOpenCamera} busy={isRequesting} />
+      ) : null}
       <div className="recorder-controls">
-        {!permission && recordingStatus !== "recording" ? (
+        {(demo || consented) && !permission && recordingStatus !== "recording" ? (
           <button
             onClick={getCameraPermission}
             type="button"
