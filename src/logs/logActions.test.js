@@ -112,13 +112,16 @@ const storedLog = {
   localOnly: false,
 };
 
-test("logs and the recorder point at the current Supabase project", () => {
+test("logs and the recorder share one client for the current Supabase project", () => {
   const url = "https://dciyttpbryiswtotblbz.supabase.co";
   const key = "sb_publishable_mWYgc6UT2RSMdpQc8L193A_svC6fGND";
+  const config = readFileSync(new URL("../lib/supabaseConfig.js", import.meta.url), "utf8");
+  assert.equal(config.includes(url), true);
+  assert.equal(config.includes(key), true);
   for (const relative of ["../VideoRecorder.jsx", "../pages/Videos.jsx"]) {
     const source = readFileSync(new URL(relative, import.meta.url), "utf8");
-    assert.equal(source.includes(url), true);
-    assert.equal(source.includes(key), true);
+    assert.match(source, /from "\.\.?\/lib\/supabase\.js"/, `${relative} should use the shared client`);
+    assert.equal(source.includes("createClient("), false, `${relative} creates its own client`);
     assert.equal(source.includes("hngxaylgylmtakwbxzss"), false);
   }
 });
@@ -127,6 +130,24 @@ test("recording files use the same date.webm path as upload", () => {
   assert.equal(recordingObjectPath("10-26-2026-09.15.00"), "10-26-2026-09.15.00.webm");
   assert.equal(recordingObjectPath(""), null);
   assert.equal(recordingObjectPath(null), null);
+  assert.equal(
+    recordingObjectPath(
+      "10-26-2026-09.15.00",
+      "https://dciyttpbryiswtotblbz.supabase.co/storage/v1/object/public/videos/5b1c7e9a-0000-4000-8000-000000000001/10-26-2026-09.15.00.webm",
+    ),
+    "5b1c7e9a-0000-4000-8000-000000000001/10-26-2026-09.15.00.webm",
+    "new uploads live in the owner's folder",
+  );
+  assert.equal(
+    recordingObjectPath("10-26-2026-09.15.00", storedLog.link),
+    "10-26-2026-09.15.00.webm",
+    "older uploads at the bucket root still resolve",
+  );
+  assert.equal(
+    recordingObjectPath("d", "https://x.supabase.co/storage/v1/object/public/videos/../other/file.webm"),
+    "d.webm",
+    "a path that climbs out of the bucket falls back to the date",
+  );
   assert.equal(sameDatabaseId(15, "15"), true);
   assert.equal(sameDatabaseId(null, 15), false);
   assert.equal(sameDatabaseId("", 15), false);

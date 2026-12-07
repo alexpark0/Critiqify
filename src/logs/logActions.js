@@ -22,7 +22,26 @@ export function normalizeNotes(notes) {
   return typeof notes === "string" ? notes.trim() : "";
 }
 
-export function recordingObjectPath(date) {
+const PUBLIC_OBJECT_MARKER = `/storage/v1/object/public/${VIDEOS_BUCKET}/`;
+
+/**
+ * Storage path for a log's recording. New uploads live under the owner's
+ * user id (`<uid>/<date>.webm`), so the path comes from the saved public URL
+ * when there is one. Older logs fall back to `<date>.webm`.
+ */
+export function recordingObjectPath(date, link) {
+  if (typeof link === "string") {
+    const at = link.indexOf(PUBLIC_OBJECT_MARKER);
+    if (at !== -1) {
+      const rest = link.slice(at + PUBLIC_OBJECT_MARKER.length).split(/[?#]/)[0];
+      try {
+        const path = decodeURIComponent(rest);
+        if (path && !path.split("/").includes("..")) return path;
+      } catch {
+        // Fall through to the date.
+      }
+    }
+  }
   if (typeof date !== "string" || date.length === 0) return null;
   return `${date}.webm`;
 }
@@ -143,7 +162,7 @@ export async function deleteSavedLog({ demo = false, client, log, storage } = {}
     return { ok: true, local: true };
   }
 
-  const path = recordingObjectPath(log?.date);
+  const path = recordingObjectPath(log?.date, log?.link);
   let rowDeleted = false;
   try {
     const deleted = await client.from(VIDEOS_TABLE).delete().eq("id", log.id).select();

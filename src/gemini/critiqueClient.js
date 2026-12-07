@@ -1,4 +1,5 @@
 import { createPartFromUri } from "@google/genai";
+import { MAX_RECORDING_BYTES } from "../lib/supabaseConfig.js";
 import {
   CritiqueError,
   FILE_PROCESS_TIMEOUT_MS,
@@ -24,12 +25,15 @@ import {
   unwrapGeminiFile,
   uploadMessage,
 } from "./critiqueFormat.js";
-import { createGeminiClient } from "./geminiClient.js";
+import { createGeminiClient, geminiHttpOptions, uploadVideoFile } from "./geminiClient.js";
 import { GEMINI_MODEL, isMockGemini } from "./geminiEnv.js";
 
 const FILE_READY_ATTEMPTS = 3;
 const GRADE_ATTEMPTS = 3;
 const OUTPUT_TOKEN_LIMIT = 16384;
+
+// Errors that give the same answer however many times they are retried.
+const FINAL_KINDS = new Set(["auth", "missing_key", "session", "limit"]);
 
 const FOLLOW_UP_INSTRUCTION = [
   "You are Critiqify's interview coach in a follow-up conversation about one specific recording.",
@@ -39,6 +43,11 @@ const FOLLOW_UP_INSTRUCTION = [
   "Reply in plain sentences, not JSON.",
   "Do not invent moments that were not in the recording.",
 ].join(" ");
+
+const FOLLOW_UP_CONFIG = {
+  systemInstruction: FOLLOW_UP_INSTRUCTION,
+  temperature: 0.4,
+};
 
 function delay(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -103,13 +112,10 @@ async function videoPartFor(ai, videoFile, signal, onProgress) {
   onProgress?.("upload");
   let uploaded;
   try {
-    uploaded = await ai.files.upload({
-      file: videoFile,
-      config: {
-        mimeType,
-        displayName: videoFile.name || "interview-answer.webm",
-        abortSignal: signal,
-      },
+    uploaded = await uploadVideoFile(videoFile, {
+      mimeType,
+      displayName: videoFile.name || "interview-answer.webm",
+      signal,
     });
   } catch (error) {
     throw asUploadError(error, signal);
@@ -125,10 +131,10 @@ async function videoPartFor(ai, videoFile, signal, onProgress) {
 }
 
 function fileGetter(ai, signal) {
-  return (name) =>
+  return async (name) =>
     ai.files.get({
       name,
-      config: { abortSignal: signal },
+      config: { abortSignal: signal, httpOptions: await geminiHttpOptions() },
     });
 }
 
@@ -176,7 +182,7 @@ export async function pollFileUntilActive({
     } catch (error) {
       if (signal?.aborted || error?.name === "AbortError") throw abortError();
       const classified = toCritiqueError(error);
-      if (classified.kind === "auth" || classified.kind === "missing_key") throw classified;
+      if (FINAL_KINDS.has(classified.kind)) throw classified;
       if (!isRetryableGeminiError(error)) {
         throw new CritiqueError("upload", uploadMessage(), { detail: classified.detail });
       }
@@ -197,7 +203,7 @@ export async function pollFileUntilActive({
 function asUploadError(error, signal) {
   if (signal?.aborted || error?.name === "AbortError") return abortError();
   const classified = toCritiqueError(error);
-  if (classified.kind === "auth" || classified.kind === "missing_key") return classified;
+  if (FINAL_KINDS.has(classified.kind)) return classified;
   return new CritiqueError("upload", uploadMessage(), { detail: classified.detail });
 }
 
@@ -247,8 +253,14 @@ export async function startCritiqueSession({
   if (!videoFile || videoFile.size === 0) {
     throw new CritiqueError("upload", "Record a video before asking for a critique.");
   }
+  if (videoFile.size > MAX_RECORDING_BYTES) {
+    throw new CritiqueError("upload", tooLargeMessage());
+  }
 
-  const ai = createGeminiClient("requesting a critique");
+  // Start (or reuse) the Supabase session before any upload work, so a
+  // session problem shows up right away instead of after the upload.
+  await geminiHttpOptions();
+  const ai = createGeminiClient();
   const prompt = buildCritiquePrompt(question);
   const mimeType = normalizeVideoMimeType(videoFile.type);
   logCritique("info", "starting critique", {
@@ -280,10 +292,7 @@ export async function startCritiqueSession({
       { role: "user", parts: [media.part, { text: prompt }] },
       { role: "model", parts: [{ text: raw }] },
     ],
-    config: {
-      systemInstruction: FOLLOW_UP_INSTRUCTION,
-      temperature: 0.4,
-    },
+    config: FOLLOW_UP_CONFIG,
   });
 
   return {
@@ -292,9 +301,15 @@ export async function startCritiqueSession({
       let lastError = null;
       for (let attempt = 1; attempt <= FILE_READY_ATTEMPTS; attempt += 1) {
         try {
+          // sendMessage replaces the chat's config with this one rather than
+          // merging, so the follow-up instruction has to be passed again.
           const reply = await chat.sendMessage({
             message,
-            config: { abortSignal: signal },
+            config: {
+              ...FOLLOW_UP_CONFIG,
+              abortSignal: signal,
+              httpOptions: await geminiHttpOptions(),
+            },
           });
           const text = responseText(reply).trim();
           if (!text) {
@@ -316,6 +331,7 @@ export async function startCritiqueSession({
           });
           const again =
             attempt < FILE_READY_ATTEMPTS &&
+            !FINAL_KINDS.has(parsed.kind) &&
             (isFileNotReadyError(error) || parsed.retryable);
           if (!again) break;
           if (media.file && isFileNotReadyError(error)) {
@@ -339,7 +355,7 @@ function logCritique(level, message, details) {
   write(`[critiqify] ${message}`, details);
 }
 
-function gradeConfig(signal) {
+async function gradeConfig(signal) {
   return {
     responseMimeType: "application/json",
     responseSchema: critiqueResponseSchema,
@@ -349,6 +365,7 @@ function gradeConfig(signal) {
     // maxOutputTokens. Low keeps the JSON from being cut off.
     thinkingConfig: { thinkingLevel: "LOW" },
     abortSignal: signal,
+    httpOptions: await geminiHttpOptions(),
   };
 }
 
@@ -364,7 +381,7 @@ async function generateCritique(ai, media, prompt, signal, onProgress) {
             parts: [media.part, { text: prompt }],
           },
         ],
-        config: gradeConfig(signal),
+        config: await gradeConfig(signal),
       });
       const result = readGenerateResult(response);
       logCritique("info", "generateContent finished", {
@@ -412,6 +429,7 @@ async function generateCritique(ai, media, prompt, signal, onProgress) {
       });
       const again =
         attempt < GRADE_ATTEMPTS &&
+        !FINAL_KINDS.has(parsed.kind) &&
         (parsed.retryable || isFileNotReadyError(error) || isRetryableGeminiError(error));
       if (!again) break;
       if (isFileNotReadyError(error) && media.file) {

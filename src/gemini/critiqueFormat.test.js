@@ -288,12 +288,64 @@ test("parseCritique marks invalid JSON as retryable and keeps a snippet", () => 
   );
 });
 
-test("key messages point at AI Studio and VITE_API_KEY", () => {
-  assert.match(missingKeyMessage("requesting a critique"), /VITE_API_KEY/);
+test("key messages point at AI Studio and the server's GEMINI_API_KEY secret", () => {
+  assert.match(missingKeyMessage("requesting a critique"), /GEMINI_API_KEY/);
+  assert.match(missingKeyMessage("requesting a critique"), /supabase secrets set/);
   assert.match(missingKeyMessage("requesting a critique"), /aistudio\.google\.com\/apikey/);
+  assert.doesNotMatch(missingKeyMessage("requesting a critique"), /VITE_/);
   assert.match(rejectedKeyMessage(), /invalid or expired/);
+  assert.doesNotMatch(rejectedKeyMessage(), /VITE_/);
   assert.equal(titleForKind("missing_key"), "Gemini API key needed");
   assert.equal(titleForKind("upload"), "Upload failed");
   assert.equal(titleForKind("quota"), "Gemini rate limit");
   assert.equal(titleForKind("model_missing"), "Gemini model not available");
+});
+
+function proxyError(status, code, message) {
+  // Same shape the Gemini SDK throws: the JSON body as the message.
+  return Object.assign(
+    new Error(JSON.stringify({ error: { code: status, status: code, message } })),
+    { status },
+  );
+}
+
+test("the proxy's rate limit is its own kind, keeps the server's wording, and is not retried", () => {
+  const error = proxyError(
+    429,
+    "CRITIQIFY_LIMIT",
+    "You've reached Critiqify's limit of 40 Gemini requests per hour. Try again in 12 minutes.",
+  );
+  const parsed = toCritiqueError(error);
+  assert.equal(parsed.kind, "limit");
+  assert.equal(parsed.retryable, false);
+  assert.match(parsed.message, /40 Gemini requests per hour/);
+  assert.equal(isRetryableGeminiError(error), false);
+  assert.equal(titleForKind("limit"), "Usage limit reached");
+});
+
+test("a Gemini 429 is still a retryable quota error, not the proxy limit", () => {
+  const error = Object.assign(
+    new Error(JSON.stringify({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "Quota exceeded." } })),
+    { status: 429 },
+  );
+  assert.equal(toCritiqueError(error).kind, "quota");
+  assert.equal(isRetryableGeminiError(error), true);
+});
+
+test("a missing or expired session asks for a reload instead of blaming the API key", () => {
+  const parsed = toCritiqueError(proxyError(401, "CRITIQIFY_SESSION", "Your Critiqify session is missing or expired."));
+  assert.equal(parsed.kind, "session");
+  assert.match(parsed.message, /Reload the page/);
+  assert.equal(titleForKind("session"), "Session expired");
+});
+
+test("a server without GEMINI_API_KEY reads as a missing key, and a refused request is final", () => {
+  const config = toCritiqueError(proxyError(500, "CRITIQIFY_CONFIG", "No key."));
+  assert.equal(config.kind, "missing_key");
+  assert.equal(config.retryable, false);
+
+  const refused = toCritiqueError(proxyError(400, "CRITIQIFY_REJECTED", "Tool calls are not available through Critiqify."));
+  assert.equal(refused.kind, "model");
+  assert.equal(refused.retryable, false);
+  assert.match(refused.message, /Tool calls are not available/);
 });
