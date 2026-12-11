@@ -1,11 +1,10 @@
 import PropTypes from "prop-types";
-import { Link } from "react-router-dom";
 import { RECORDING_RETENTION_DAYS } from "../lib/supabaseConfig.js";
 
 /**
  * Shown in place of the camera button until this browser has read it.
- * Keep it in step with the privacy page, and bump CONSENT_VERSION in
- * consent.js when the substance changes.
+ * Keep it in step with the landing-page privacy notice, and bump
+ * CONSENT_VERSION in consent.js when the substance changes.
  */
 const RecordingNotice = ({ onAccept, busy = false }) => (
   <section className="recording-notice" aria-labelledby="recording-notice-heading">
@@ -22,9 +21,6 @@ const RecordingNotice = ({ onAccept, busy = false }) => (
       </li>
       <li>You can delete everything at any time from the Logs page.</li>
     </ul>
-    <p>
-      <Link to="/privacy">Read the privacy notice</Link>
-    </p>
     <button type="button" onClick={onAccept} disabled={busy}>
       I understand. Turn on my camera
     </button>

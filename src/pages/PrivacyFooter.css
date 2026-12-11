@@ -1,0 +1,67 @@
+.privacy-footer {
+  scroll-margin-top: calc(var(--nav-h) + 12px);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  padding: 20px 16px 32px;
+  text-align: left;
+}
+
+.privacy-footer-inner {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.privacy-footer h2,
+.privacy-updated {
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.privacy-footer h2 {
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.privacy-updated {
+  margin: 0 0 0.7rem;
+  font-size: 0.75rem;
+}
+
+.privacy-footer h3 {
+  margin: 0.85rem 0 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.privacy-footer p {
+  margin: 0 0 0.4rem;
+  color: var(--text-soft);
+  font-size: inherit;
+}
+
+.privacy-footer ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.privacy-footer li {
+  margin: 0 0 0.3rem;
+}
+
+.privacy-footer li:last-child {
+  margin-bottom: 0;
+}
+
+.privacy-footer strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.privacy-footer a {
+  color: var(--text-soft);
+}
