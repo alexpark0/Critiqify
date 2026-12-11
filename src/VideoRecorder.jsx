@@ -56,6 +56,13 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     activeCategory = "all",
     demo = false,
     onTakeSaved,
+    prompts = null,
+    memoryKey = "",
+    audience = "",
+    jobDescription = "",
+    questionLocked = false,
+    questionNote = "",
+    leading = null,
   },
   ref,
 ) {
@@ -372,13 +379,22 @@ const VideoRecorder = forwardRef(function VideoRecorder(
 
   return (
     <div className="recorder-stack">
-      <h2 id="recorder-heading">Video Recorder</h2>
+      <div className="recorder-title-row">
+        <h2 id="recorder-heading">Video Recorder</h2>
+        {leading}
+      </div>
       <SampleQuestion
         question={question}
         onQuestion={onQuestion}
         elapsedSeconds={elapsed}
         playbackSeconds={playbackSeconds}
         mode={timerMode}
+        prompts={prompts}
+        memoryKey={memoryKey}
+        audience={audience}
+        jobDescription={jobDescription}
+        locked={questionLocked}
+        note={questionNote}
       />
       {error ? (
         <p className="status status-error" role="alert">
@@ -488,4 +504,11 @@ VideoRecorder.propTypes = {
   activeCategory: PropTypes.string,
   demo: PropTypes.bool,
   onTakeSaved: PropTypes.func,
+  prompts: PropTypes.array,
+  memoryKey: PropTypes.string,
+  audience: PropTypes.string,
+  jobDescription: PropTypes.string,
+  questionLocked: PropTypes.bool,
+  questionNote: PropTypes.string,
+  leading: PropTypes.node,
 };

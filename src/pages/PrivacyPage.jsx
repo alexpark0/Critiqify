@@ -17,7 +17,7 @@ const PrivacyPage = () => (
 
     <h2>What Critiqify collects</h2>
     <ul>
-      <li>The video and audio you record on the Record page.</li>
+      <li>The video and audio you record on the Practice page.</li>
       <li>The notes you type and the critique scores for each take.</li>
       <li>
         An anonymous account ID for this browser. Critiqify never asks for your

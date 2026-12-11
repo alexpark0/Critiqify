@@ -44,10 +44,17 @@ const FOLLOW_UP_INSTRUCTION = [
   "Do not invent moments that were not in the recording.",
 ].join(" ");
 
-const FOLLOW_UP_CONFIG = {
-  systemInstruction: FOLLOW_UP_INSTRUCTION,
-  temperature: 0.4,
-};
+export function followUpInstruction(coachNote = "") {
+  const note = typeof coachNote === "string" ? coachNote.trim() : "";
+  return note ? `${FOLLOW_UP_INSTRUCTION} ${note}` : FOLLOW_UP_INSTRUCTION;
+}
+
+function followUpConfig(coachNote) {
+  return {
+    systemInstruction: followUpInstruction(coachNote),
+    temperature: 0.4,
+  };
+}
 
 function delay(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -244,6 +251,8 @@ async function mockSession({ videoFile, question, signal, onProgress }) {
 export async function startCritiqueSession({
   videoFile,
   question,
+  contextNote = "",
+  coachNote = "",
   signal,
   onProgress,
 }) {
@@ -261,7 +270,8 @@ export async function startCritiqueSession({
   // session problem shows up right away instead of after the upload.
   await geminiHttpOptions();
   const ai = createGeminiClient();
-  const prompt = buildCritiquePrompt(question);
+  const prompt = buildCritiquePrompt(question, contextNote);
+  const chatConfig = followUpConfig(coachNote);
   const mimeType = normalizeVideoMimeType(videoFile.type);
   logCritique("info", "starting critique", {
     model: GEMINI_MODEL,
@@ -292,7 +302,7 @@ export async function startCritiqueSession({
       { role: "user", parts: [media.part, { text: prompt }] },
       { role: "model", parts: [{ text: raw }] },
     ],
-    config: FOLLOW_UP_CONFIG,
+    config: chatConfig,
   });
 
   return {
@@ -306,7 +316,7 @@ export async function startCritiqueSession({
           const reply = await chat.sendMessage({
             message,
             config: {
-              ...FOLLOW_UP_CONFIG,
+              ...chatConfig,
               abortSignal: signal,
               httpOptions: await geminiHttpOptions(),
             },

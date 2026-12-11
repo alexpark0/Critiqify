@@ -13,8 +13,8 @@ const Navbar = () => {
         </NavLink>
       </div>
       <div className="navbar-right">
-        <NavLink to="/record" className={linkClass}>
-          Record
+        <NavLink to="/practice" className={linkClass}>
+          Practice
         </NavLink>
         <NavLink to="/logs" className={linkClass}>
           Logs

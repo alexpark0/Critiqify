@@ -83,6 +83,18 @@ test("buildCritiquePrompt includes the sample question when one is shown", () =>
   assert.doesNotMatch(withoutQuestion, /Tell me about/);
 });
 
+test("buildCritiquePrompt keeps the four delivery categories when interview context is included", () => {
+  const prompt = buildCritiquePrompt("Walk me through a valuation.", "The candidate is preparing for Finance interviews.");
+  assert.match(prompt, /Finance interviews/);
+  assert.match(prompt, /Do not add categories/);
+  assert.match(prompt, /Cadence \(pacing\)/);
+  assert.match(prompt, /Eye contact/);
+  assert.match(prompt, /Filler words/);
+  assert.match(prompt, /Intonation/);
+  assert.match(prompt, /Walk me through a valuation/);
+  assert.equal(buildCritiquePrompt("Why this role?").includes("Finance"), false);
+});
+
 test("response schema requires the four critique categories", () => {
   assert.deepEqual(
     critiqueResponseSchema.properties.categories.items.properties.name.enum,

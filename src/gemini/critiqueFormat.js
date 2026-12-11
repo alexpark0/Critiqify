@@ -197,11 +197,15 @@ export function isFileNotReadyError(error) {
   );
 }
 
-export function buildCritiquePrompt(question) {
+export function buildCritiquePrompt(question, contextNote = "") {
   const trimmed = typeof question === "string" ? question.trim() : "";
   const questionBlock = trimmed
     ? `The candidate was answering this practice question: "${trimmed}". In addressedQuestion, say whether the answer addressed it, citing what they said or left out.`
     : "No practice question was provided. Set addressedQuestion to an empty string.";
+  const note = typeof contextNote === "string" ? contextNote.trim() : "";
+  const relevance = note
+    ? `${note} In the summary and in addressedQuestion, comment on whether the content fits that interview. Keep the four grades about delivery only: cadence, eye contact, filler words, and intonation. Do not add categories.`
+    : "";
 
   return [
     "You are an interview coach reviewing one recorded answer. Watch the video and listen to the audio.",
@@ -209,8 +213,11 @@ export function buildCritiquePrompt(question) {
     "For each category include a letter grade (A, B, C, D, or F), an integer score from 1 to 10, a short explanation tied to specific moments with timestamps in m:ss when you can point to them, and two or three concrete tips.",
     "Write a brief overall summary of two to four sentences.",
     questionBlock,
+    relevance,
     "Base every comment on this recording only. Do not invent moments you cannot see or hear.",
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export const critiqueResponseSchema = {
