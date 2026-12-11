@@ -1,14 +1,34 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import VideoRecorder from "../VideoRecorder";
 import { DEMO_QUESTION, isDemoMode } from "../demo/demoMode.js";
 import VideoCritique from "../gemini/VideoCritique";
+import {
+  orderSamplePrompts,
+  readLastShownIds,
+  rememberShownId,
+} from "../gemini/sampleQuestions.js";
 import { scoresFromCritique, upsertPracticeScore } from "../practice/practiceStats.js";
 import { extractTimelineMarkers } from "../playback/markers.js";
 import "./RecordPage.css";
 
 const RecordPage = () => {
   const demo = isDemoMode();
-  const [question, setQuestion] = useState(demo ? DEMO_QUESTION : "");
+  // One shuffle per visit. useState runs this on the client mount, not at
+  // module scope, so a reload draws again. Demo mode keeps its fixed question.
+  const [visitOrder] = useState(() =>
+    demo || typeof window === "undefined"
+      ? null
+      : orderSamplePrompts({ previousIds: readLastShownIds() }),
+  );
+  const [question, setQuestion] = useState(
+    demo ? DEMO_QUESTION : visitOrder?.[0]?.question ?? "",
+  );
+
+  useEffect(() => {
+    const shown = visitOrder?.[0];
+    if (!shown) return;
+    rememberShownId(shown.id);
+  }, [visitOrder]);
   const [videoFile, setVideoFile] = useState(null);
   const [recordingId, setRecordingId] = useState("");
   const [critique, setCritique] = useState(null);

@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { teleprompterView } from "../record/teleprompter.js";
 import { createGeminiClient, geminiHttpOptions } from "./geminiClient.js";
 import { toCritiqueError } from "./critiqueFormat.js";
 import { GEMINI_MODEL, isMockGemini } from "./geminiEnv.js";
 import {
-  initialSampleVariant,
-  mockSampleQuestion,
+  orderSamplePrompts,
+  rememberShownId,
+  readLastShownIds,
   sampleQuestionPrompt,
+  themeIndexForPrompt,
 } from "./sampleQuestions.js";
 import GeminiAlert from "./GeminiAlert.jsx";
 
@@ -20,7 +22,8 @@ const SampleQuestion = ({
 }) => {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
-  const [variant, setVariant] = useState(() => initialSampleVariant(question));
+  const orderRef = useRef(null);
+  const cursorRef = useRef(-1);
   const prompt = teleprompterView({
     question,
     elapsedSeconds,
@@ -28,20 +31,35 @@ const SampleQuestion = ({
     mode,
   });
 
+  function nextPrompt() {
+    if (!orderRef.current) {
+      // Drawn once per visit from Math.random. A later visit mounts again
+      // and draws again; this ref is not stored or reused across loads.
+      orderRef.current = orderSamplePrompts({ previousIds: readLastShownIds() });
+    }
+    const order = orderRef.current;
+    const trimmed = typeof question === "string" ? question.trim() : "";
+    let index = order.findIndex((item) => item.question === trimmed);
+    if (index < 0) index = cursorRef.current;
+    if (!Number.isInteger(index) || index < 0 || index >= order.length) index = -1;
+    const nextIndex = (index + 1 + order.length) % order.length;
+    return { nextIndex, prompt: order[nextIndex] };
+  }
+
   async function aiRun() {
     setStatus("loading");
     setError(null);
-    const current = variant;
+    const { nextIndex, prompt: next } = nextPrompt();
     try {
       let text = "";
       if (isMockGemini()) {
         await new Promise((resolve) => setTimeout(resolve, 400));
-        text = mockSampleQuestion(current);
+        text = next.question;
       } else {
         const ai = createGeminiClient();
         const response = await ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: sampleQuestionPrompt(current, question),
+          contents: sampleQuestionPrompt(themeIndexForPrompt(next), question),
           config: { maxOutputTokens: 1024, httpOptions: await geminiHttpOptions() },
         });
         text = typeof response.text === "string" ? response.text.trim() : "";
@@ -50,7 +68,8 @@ const SampleQuestion = ({
         }
       }
       onQuestion?.(text);
-      setVariant((index) => index + 1);
+      cursorRef.current = nextIndex;
+      rememberShownId(next.id);
       setStatus("ready");
     } catch (caught) {
       const parsed = toCritiqueError(caught);
