@@ -28,6 +28,16 @@ const SUGGESTED_PROMPTS = [
   "How can I tighten the middle of the answer?",
 ];
 
+const SCORECARD_CATEGORIES = CATEGORY_FILTERS.filter((filter) => filter.id !== "all");
+
+const PLACEHOLDER = {
+  summary: "A short read of the whole answer will land here.",
+  answered: "Whether the answer covered the question will land here.",
+  note: "Notes for this category will show here.",
+  tip: "A suggestion will show here.",
+  markers: "Timeline markers show up after you record.",
+};
+
 function nextMessageId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
@@ -167,8 +177,16 @@ const VideoCritique = ({
     draftRef.current?.focus();
   };
 
-  const filterLabel =
-    activeCategory === "all" ? "All timeline markers" : `${categoryLabel(activeCategory)} markers on the scrubber`;
+  const populated = status === "ready" && Boolean(critique);
+  const categories = populated
+    ? critique.categories
+    : SCORECARD_CATEGORIES.map((filter) => ({ name: filter.id, placeholder: true }));
+  const filterLabel = populated
+    ? activeCategory === "all"
+      ? "All timeline markers"
+      : `${categoryLabel(activeCategory)} markers on the scrubber`
+    : PLACEHOLDER.markers;
+  const showSuggestions = messages.length === 0;
 
   return (
     <>
@@ -181,13 +199,6 @@ const VideoCritique = ({
           <h2 id="critique-heading">{panels.critique.label}</h2>
         </div>
         <div className="feedback-scroll">
-          {status === "empty" ? (
-            <p className="status critique-empty">
-              Record your answer to get grades for cadence, eye contact, filler
-              words, and intonation.
-            </p>
-          ) : null}
-
           {status === "loading" ? (
             <p className="status" role="status">
               {PHASE_COPY[phase] ?? PHASE_COPY.prepare}
@@ -203,53 +214,74 @@ const VideoCritique = ({
             />
           ) : null}
 
-          {status === "ready" && critique ? (
-            <div className="critique-body">
-              <div className="summary-block">
-                <h3>Overall</h3>
-                <p>
+          <div className={populated ? "critique-body" : "critique-body is-placeholder"}>
+            <div className="summary-block">
+              <h3>Overall</h3>
+              <p className={populated ? undefined : "placeholder-copy"}>
+                {populated ? (
                   <TimestampText text={critique.summary} onSeek={onSeek} />
+                ) : (
+                  PLACEHOLDER.summary
+                )}
+              </p>
+            </div>
+            {populated && !critique.addressedQuestion ? null : (
+              <div className="summary-block">
+                <h3>Did you answer it?</h3>
+                <p className={populated ? undefined : "placeholder-copy"}>
+                  {populated ? (
+                    <TimestampText text={critique.addressedQuestion} onSeek={onSeek} />
+                  ) : (
+                    PLACEHOLDER.answered
+                  )}
                 </p>
               </div>
-              {critique.addressedQuestion ? (
-                <div className="summary-block">
-                  <h3>Did you answer it?</h3>
-                  <p>
-                    <TimestampText text={critique.addressedQuestion} onSeek={onSeek} />
-                  </p>
-                </div>
-              ) : null}
-              <div className="filter-pills" role="group" aria-label="Filter timeline by category">
-                {CATEGORY_FILTERS.map((filter) => (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    aria-pressed={activeCategory === filter.id}
-                    onClick={() => selectCategory(filter.id)}
+            )}
+            <div className="filter-pills" role="group" aria-label="Filter timeline by category">
+              {CATEGORY_FILTERS.map((filter) => (
+                <button
+                  key={filter.id}
+                  type="button"
+                  aria-pressed={activeCategory === filter.id}
+                  onClick={() => selectCategory(filter.id)}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            <p className="filter-status">{filterLabel}</p>
+            <div className="category-list">
+              {categories.map((category) => {
+                const placeholder = Boolean(category.placeholder);
+                const meter = placeholder ? null : scoreMeterModel(category.score);
+                const active = activeCategory === category.name;
+                const label = categoryLabel(category.name);
+                return (
+                  <article
+                    className={active ? "category-card is-active" : "category-card"}
+                    key={category.name}
                   >
-                    {filter.label}
-                  </button>
-                ))}
-              </div>
-              <p className="filter-status">{filterLabel}</p>
-              <div className="category-list">
-                {critique.categories.map((category) => {
-                  const meter = scoreMeterModel(category.score);
-                  const active = activeCategory === category.name;
-                  return (
-                    <article
-                      className={active ? "category-card is-active" : "category-card"}
-                      key={category.name}
-                    >
-                      <div className="category-head">
-                        <button
-                          type="button"
-                          className="category-name"
-                          aria-pressed={active}
-                          onClick={() => selectCategory(category.name)}
+                    <div className="category-head">
+                      <button
+                        type="button"
+                        className="category-name"
+                        aria-pressed={active}
+                        onClick={() => selectCategory(category.name)}
+                      >
+                        {label}
+                      </button>
+                      {placeholder ? (
+                        <div
+                          className="score-meter is-empty"
+                          role="meter"
+                          aria-valuemin={0}
+                          aria-valuemax={10}
+                          aria-valuetext="No score yet"
+                          aria-label={`${label} score`}
                         >
-                          {categoryLabel(category.name)}
-                        </button>
+                          <span className="score-meter-fill" />
+                        </div>
+                      ) : (
                         <div
                           className={`score-meter is-${meter.tone}`}
                           role="meter"
@@ -257,32 +289,49 @@ const VideoCritique = ({
                           aria-valuemax={10}
                           aria-valuenow={meter.value}
                           aria-valuetext={`${meter.value} out of 10`}
-                          aria-label={`${categoryLabel(category.name)} score`}
+                          aria-label={`${label} score`}
                         >
                           <span className="score-meter-fill" style={{ width: meter.width }} />
                         </div>
-                        <p className="category-score">
-                          <span className={`grade-badge is-${meter.tone}`}>{category.grade}</span>
-                          <span className={`score-value is-${meter.tone}`}>{category.score}/10</span>
-                        </p>
-                      </div>
-                      <p>
-                        <TimestampText text={category.explanation} onSeek={onSeek} />
+                      )}
+                      <p className="category-score">
+                        {placeholder ? (
+                          <>
+                            <span className="grade-badge is-empty">–</span>
+                            <span className="score-value is-empty">–/10</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={`grade-badge is-${meter.tone}`}>{category.grade}</span>
+                            <span className={`score-value is-${meter.tone}`}>{category.score}/10</span>
+                          </>
+                        )}
                       </p>
-                      <p className="tips-label">Try this</p>
-                      <ul className="tips">
-                        {category.tips.map((tip, index) => (
+                    </div>
+                    <p className={placeholder ? "placeholder-copy" : undefined}>
+                      {placeholder ? (
+                        PLACEHOLDER.note
+                      ) : (
+                        <TimestampText text={category.explanation} onSeek={onSeek} />
+                      )}
+                    </p>
+                    <p className="tips-label">Try this</p>
+                    <ul className="tips">
+                      {placeholder ? (
+                        <li className="placeholder-copy">{PLACEHOLDER.tip}</li>
+                      ) : (
+                        category.tips.map((tip, index) => (
                           <li key={`${category.name}-${index}`}>
                             <TimestampText text={tip} onSeek={onSeek} />
                           </li>
-                        ))}
-                      </ul>
-                    </article>
-                  );
-                })}
-              </div>
+                        ))
+                      )}
+                    </ul>
+                  </article>
+                );
+              })}
             </div>
-          ) : null}
+          </div>
         </div>
       </section>
 
@@ -305,6 +354,20 @@ const VideoCritique = ({
                 Ask a follow-up about this recording. The conversation already
                 includes the video and the critique.
               </p>
+            ) : null}
+            {showSuggestions ? (
+              <div className="chat-suggestions" role="group" aria-label="Suggested prompts">
+                {SUGGESTED_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={chatStatus === "sending"}
+                    onClick={() => applySuggestion(prompt)}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             ) : null}
             {messages.length > 0 || chatStatus === "sending" ? (
               <ul className="chat-log" aria-label="Follow-up chat">
@@ -344,20 +407,6 @@ const VideoCritique = ({
             message={chatError.message}
             detail={chatError.detail}
           />
-        ) : null}
-        {!chatLocked ? (
-          <div className="chat-suggestions" role="group" aria-label="Suggested prompts">
-            {SUGGESTED_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                disabled={chatStatus === "sending"}
-                onClick={() => applySuggestion(prompt)}
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
         ) : null}
         <form className="chat-composer" onSubmit={sendFollowUp}>
           <div className="inline-field">

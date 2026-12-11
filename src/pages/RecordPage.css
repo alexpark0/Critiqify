@@ -12,7 +12,7 @@
     "critique"
     "chat";
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .record-stage > * {
@@ -388,23 +388,28 @@ button.timeline-marker:focus-visible .marker-tip {
   }
 }
 
-@media (min-width: 861px) {
-  .record-stage {
-    grid-template-columns: 1fr 1fr;
-    grid-template-areas:
-      "recorder recorder"
-      "critique chat";
-  }
-}
-
-@media (min-width: 1280px) {
+@media (min-width: 1100px) {
   .record-page {
     width: min(1480px, calc(100% - 32px));
   }
 
   .record-stage {
-    grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.9fr) minmax(260px, 0.9fr);
-    grid-template-areas: "recorder critique chat";
+    grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.36fr) minmax(220px, 0.82fr);
+    grid-template-areas: "chat recorder critique";
+  }
+
+  /* Side panels match the recorder's height and scroll inside it.
+     height: 0 keeps their content from stretching the row. */
+  .record-stage > .feedback-column {
+    height: 0;
+    min-height: 100%;
+    max-height: none;
+    position: static;
+    overflow: hidden;
+  }
+
+  .record-stage > .feedback-column .feedback-scroll {
+    flex: 1 1 auto;
   }
 }
 
