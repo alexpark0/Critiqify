@@ -385,21 +385,49 @@ button.timeline-marker:focus-visible .marker-tip {
 }
 
 @media (min-width: 1100px) {
-  .record-page {
-    width: min(1480px, calc(100% - 32px));
-    /* Nav plus the privacy footer, so the three columns fill the screen. */
-    height: calc(100dvh - var(--nav-h) - 5rem);
-    max-height: calc(100dvh - var(--nav-h) - 5rem);
+  body:has(.record-page) #root {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding: 12px 0 0;
-    overflow: hidden;
+  }
+
+  body:has(.record-page) #main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:has(.record-page) .site-footer {
+    flex: 0 0 16px;
+    width: min(1480px, calc(100% - 32px));
+    height: 16px;
+    margin: 0 auto;
+    padding: 0;
+    border-top: 0;
+    line-height: 16px;
+  }
+
+  .record-page {
+    width: min(1480px, calc(100% - 32px));
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    /* Same 16px as the column gap and the footer band under the panels. */
+    padding: 16px 0 0;
+    overflow: visible;
   }
 
   .record-stage {
     flex: 1 1 auto;
+    align-self: stretch;
     min-height: 0;
-    height: 100%;
+    height: auto;
     grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.36fr) minmax(220px, 0.82fr);
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "chat recorder critique";
@@ -407,10 +435,11 @@ button.timeline-marker:focus-visible .marker-tip {
 
   .record-stage > .recorder-panel,
   .record-stage > .feedback-column {
-    height: 100%;
+    height: auto;
     max-height: 100%;
     min-height: 0;
-    overflow: clip;
+    align-self: stretch;
+    overflow: hidden;
   }
 
   .record-stage > .feedback-column .feedback-scroll {
@@ -431,39 +460,27 @@ button.timeline-marker:focus-visible .marker-tip {
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
-    height: 100%;
-    overflow: clip;
-  }
-
-  .recorder-stack > h2 {
-    margin-bottom: 8px;
-  }
-
-  .recorder-stack .teleprompter {
-    flex: 0 0 auto;
-    margin-bottom: 8px;
-    padding: 8px 12px 10px;
-  }
-
-  .recorder-stack .teleprompter-question {
-    margin-top: 8px;
-    font-size: 1.05rem;
+    height: auto;
   }
 
   .preview-fit {
     flex: 1 1 auto;
-    min-height: 168px;
+    min-height: 120px;
     min-width: 0;
     display: grid;
     place-items: center;
-    overflow: clip;
+    /* Room for the frame's 1px ring so overflow doesn't shave the top and bottom. */
+    padding: 2px;
+    box-sizing: border-box;
+    overflow: visible;
     container-type: size;
   }
 
   .preview-fit > .preview-frame {
+    box-sizing: border-box;
     width: min(100cqw, calc(100cqh * 16 / 9));
     height: auto;
-    max-height: 100%;
+    max-height: 100cqh;
     aspect-ratio: 16 / 9;
     margin: 0;
   }
@@ -476,52 +493,35 @@ button.timeline-marker:focus-visible .marker-tip {
   }
 
   .recorder-stack .recording-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     flex: 0 1 auto;
     min-height: 0;
-    margin: 8px 0 0;
-    padding: 10px 12px;
+    overflow: hidden;
+  }
+
+  .recorder-stack .recording-notice h3,
+  .recorder-stack .recording-notice p,
+  .recorder-stack .recording-notice button {
+    flex: 0 0 auto;
+  }
+
+  .recorder-stack .recording-notice ul {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
     overflow: auto;
-  }
-
-  .recorder-stack .recording-notice h3 {
-    font-size: 1rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .recorder-stack .recording-notice li {
-    margin-bottom: 0.15rem;
-    line-height: 1.35;
   }
 
   .recorder-stack .recorded-player {
     flex: 0 1 auto;
     min-height: 0;
-    gap: 8px;
-    margin-top: 8px;
     overflow: auto;
   }
 
   .recorder-stack .recorded-player textarea {
     min-height: 52px;
-  }
-}
-
-@media (min-width: 1100px) and (max-height: 860px) {
-  .record-stage > .panel {
-    padding: 12px 14px;
-  }
-
-  .recorder-stack > h2 {
-    margin-bottom: 4px;
-  }
-
-  .recorder-stack .teleprompter {
-    padding: 6px 10px 8px;
-    margin-bottom: 6px;
-  }
-
-  .preview-fit {
-    min-height: 120px;
   }
 }
 
