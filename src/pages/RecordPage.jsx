@@ -59,11 +59,7 @@ const RecordPage = () => {
 
   return (
     <div className="record-page">
-      <h1>Record a Presentation</h1>
-      <p className="record-intro">
-        Practice an interview question, record your answer, and get a graded
-        critique of how you delivered it.
-      </p>
+      <h1 className="sr-only">Record a Presentation</h1>
       <div className="record-stage">
         <section className="panel recorder-panel" aria-labelledby="recorder-heading">
           <VideoRecorder
