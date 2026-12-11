@@ -1,0 +1,184 @@
+.context-page {
+  width: min(920px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 16px 0 40px;
+  text-align: left;
+}
+
+.context-page h1,
+.context-lede,
+.context-or,
+.context-hint,
+.context-actions {
+  text-align: center;
+}
+
+.context-lede {
+  margin: 0 auto 14px;
+  max-width: 38rem;
+}
+
+.context-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+button.context-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  font-weight: 450;
+  text-align: left;
+}
+
+button.context-card:hover {
+  background: var(--surface-bright);
+  border-color: var(--blush);
+  color: var(--text);
+}
+
+button.context-card.is-selected,
+button.context-card.is-selected:hover {
+  background: var(--surface-bright);
+  border-color: var(--blush);
+  box-shadow: inset 0 3px 0 var(--blush);
+  color: var(--text);
+}
+
+.context-card-title {
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.context-card-blurb {
+  font-size: 0.92rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-soft);
+}
+
+.context-or {
+  margin: 16px 0 10px;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.context-jd {
+  width: min(100%, 720px);
+}
+
+.context-jd.is-selected textarea {
+  border-color: var(--blush);
+  box-shadow: inset 0 3px 0 var(--blush);
+}
+
+.context-hint {
+  margin: 14px auto 0;
+  max-width: 36rem;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+}
+
+.context-actions {
+  margin-top: 16px;
+}
+
+.recorder-title-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0.75rem;
+}
+
+.recorder-title-row h2,
+.recorder-title-row .practice-context {
+  margin: 0;
+}
+
+.recorder-title-row .practice-context {
+  order: -1;
+}
+
+.practice-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+@media (min-width: 1100px) {
+  .recorder-title-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+  }
+
+  .recorder-title-row .practice-context {
+    order: 0;
+  }
+}
+
+.practice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 4px 2px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--blush);
+  background: var(--surface-bright);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+button.chip-change {
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-fill);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+button.chip-change:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-hover);
+}
+
+@media (max-width: 720px) {
+  .context-page {
+    width: min(100% - 20px, 920px);
+    padding-top: 20px;
+  }
+
+  .context-grid {
+    grid-template-columns: 1fr;
+  }
+}

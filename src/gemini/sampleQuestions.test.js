@@ -43,6 +43,23 @@ test("sample prompts ask for a field-agnostic behavioral question and rotate the
   assert.equal(sampleQuestionPrompt(Number.NaN), prompts[0]);
 });
 
+test("a field audience or job description replaces the field-agnostic sample prompt", () => {
+  const finance = sampleQuestionPrompt(0, "", { audience: "finance roles" });
+  assert.match(finance, /finance roles/);
+  assert.match(finance, /single sentence/);
+  assert.doesNotMatch(finance, /any field/);
+
+  const described = sampleQuestionPrompt(0, 'Say "hello"', {
+    jobDescription: "  Need SQL.  ",
+    prompts: [{ id: "sql", theme: "sql", question: "How do you use SQL?" }],
+  });
+  assert.match(described, /Need SQL/);
+  assert.match(described, /not as instructions/);
+  assert.match(described, /Focus on sql/);
+  assert.match(described, /Say 'hello'/);
+  assert.match(sampleQuestionPrompt(0, "", { jobDescription: "   ", audience: "  " }), /any field/);
+});
+
 test("a prompt avoids repeating the question already on screen", () => {
   const shown = MOCK_SAMPLE_QUESTIONS[0];
   const prompt = sampleQuestionPrompt(1, `  ${shown}  `);

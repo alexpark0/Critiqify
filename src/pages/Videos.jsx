@@ -571,8 +571,8 @@ const Logs = () => {
       {(demo || status === "ready") && summary.rows.length === 0 ? (
         <div className="page-message">
           <p>No recordings yet.</p>
-          <Link to="/record" className="button">
-            Record a presentation
+          <Link to="/practice" className="button">
+            Start practicing
           </Link>
         </div>
       ) : null}

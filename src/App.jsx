@@ -6,6 +6,7 @@ import {
   Route,
   useLocation,
   Link,
+  Navigate,
 } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import RecordPage from "./pages/RecordPage";
@@ -15,9 +16,15 @@ import PrivacyPage from "./pages/PrivacyPage";
 
 const titles = {
   "/": "Critiqify",
-  "/record": "Record · Critiqify",
+  "/practice": "Practice · Critiqify",
+  "/record": "Practice · Critiqify",
   "/logs": "Logs · Critiqify",
   "/privacy": "Privacy · Critiqify",
+};
+
+const LegacyRecordRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/practice", search }} replace />;
 };
 
 const DocumentTitle = () => {
@@ -53,7 +60,8 @@ const App = () => {
       <main id="main">
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/record" element={<RecordPage />} />
+          <Route path="/practice" element={<RecordPage />} />
+          <Route path="/record" element={<LegacyRecordRedirect />} />
           <Route path="/logs" element={<Logs />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<NotFound />} />

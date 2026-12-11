@@ -9,9 +9,7 @@ import {
   rememberShownId,
   readLastShownIds,
   sampleQuestionPrompt,
-  themeIndexForPrompt,
 } from "./sampleQuestions.js";
-import GeminiAlert from "./GeminiAlert.jsx";
 
 const SampleQuestion = ({
   onQuestion,
@@ -19,23 +17,38 @@ const SampleQuestion = ({
   elapsedSeconds = 0,
   playbackSeconds = 0,
   mode = "idle",
+  prompts = null,
+  memoryKey = "",
+  audience = "",
+  jobDescription = "",
+  locked = false,
+  note = "",
 }) => {
   const [status, setStatus] = useState("idle");
-  const [error, setError] = useState(null);
   const orderRef = useRef(null);
   const cursorRef = useRef(-1);
+  const orderKeyRef = useRef("");
   const prompt = teleprompterView({
     question,
     elapsedSeconds,
     playbackSeconds,
     mode,
   });
+  const poolKey = Array.isArray(prompts) ? prompts.map((item) => item.id).join("|") : "";
 
   function nextPrompt() {
+    if (orderKeyRef.current !== poolKey) {
+      orderRef.current = null;
+      cursorRef.current = -1;
+      orderKeyRef.current = poolKey;
+    }
     if (!orderRef.current) {
       // Drawn once per visit from Math.random. A later visit mounts again
       // and draws again; this ref is not stored or reused across loads.
-      orderRef.current = orderSamplePrompts({ previousIds: readLastShownIds() });
+      orderRef.current = orderSamplePrompts({
+        previousIds: readLastShownIds(undefined, memoryKey || undefined),
+        prompts: prompts?.length ? prompts : undefined,
+      });
     }
     const order = orderRef.current;
     const trimmed = typeof question === "string" ? question.trim() : "";
@@ -47,9 +60,10 @@ const SampleQuestion = ({
   }
 
   async function aiRun() {
+    if (locked) return;
     setStatus("loading");
-    setError(null);
     const { nextIndex, prompt: next } = nextPrompt();
+    const themeIndex = orderRef.current.findIndex((item) => item.id === next.id);
     try {
       let text = "";
       if (isMockGemini()) {
@@ -59,17 +73,19 @@ const SampleQuestion = ({
         const ai = createGeminiClient();
         const response = await ai.models.generateContent({
           model: GEMINI_MODEL,
-          contents: sampleQuestionPrompt(themeIndexForPrompt(next), question),
+          contents: sampleQuestionPrompt(themeIndex >= 0 ? themeIndex : 0, question, {
+            prompts: orderRef.current,
+            audience,
+            jobDescription,
+          }),
           config: { maxOutputTokens: 1024, httpOptions: await geminiHttpOptions() },
         });
         text = typeof response.text === "string" ? response.text.trim() : "";
-        if (!text) {
-          throw new Error("Gemini returned an empty question.");
-        }
+        if (!text) text = next.question;
       }
       onQuestion?.(text);
       cursorRef.current = nextIndex;
-      rememberShownId(next.id);
+      rememberShownId(next.id, undefined, memoryKey || undefined);
       setStatus("ready");
     } catch (caught) {
       const parsed = toCritiqueError(caught);
@@ -77,8 +93,12 @@ const SampleQuestion = ({
         setStatus("idle");
         return;
       }
-      setError(parsed);
-      setStatus("error");
+      // The field pool, or the questions already written from a job
+      // description, still give the candidate something tailored to say.
+      onQuestion?.(next.question);
+      cursorRef.current = nextIndex;
+      rememberShownId(next.id, undefined, memoryKey || undefined);
+      setStatus("ready");
     }
   }
 
@@ -96,16 +116,20 @@ const SampleQuestion = ({
           ) : null}
           {prompt.timerText}
         </span>
-        <button type="button" onClick={aiRun} disabled={status === "loading"}>
+        <button type="button" onClick={aiRun} disabled={locked || status === "loading"}>
           {status === "loading" ? "Generating…" : prompt.generateLabel}
         </button>
       </div>
+      {note ? (
+        <p className="status" role="status">
+          {note}
+        </p>
+      ) : null}
       {status === "loading" ? (
         <p className="status" role="status">
           Asking for a practice question…
         </p>
       ) : null}
-      {error ? <GeminiAlert kind={error.kind} message={error.message} /> : null}
       <p
         className={
           prompt.hasQuestion
@@ -127,4 +151,10 @@ SampleQuestion.propTypes = {
   elapsedSeconds: PropTypes.number,
   playbackSeconds: PropTypes.number,
   mode: PropTypes.string,
+  prompts: PropTypes.array,
+  memoryKey: PropTypes.string,
+  audience: PropTypes.string,
+  jobDescription: PropTypes.string,
+  locked: PropTypes.bool,
+  note: PropTypes.string,
 };

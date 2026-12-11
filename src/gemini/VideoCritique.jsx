@@ -8,6 +8,7 @@ import {
   toggleCategoryFilter,
 } from "../playback/markers.js";
 import { feedbackPanels } from "../record/feedbackTabs.js";
+import { coachNoteFor, critiqueNoteFor, suggestionsFor } from "../practice/interviewContext.js";
 import { startCritiqueSession } from "./critiqueClient.js";
 import { toCritiqueError } from "./critiqueFormat.js";
 import GeminiAlert from "./GeminiAlert.jsx";
@@ -21,12 +22,6 @@ const PHASE_COPY = {
   retry: "Gemini's first answer couldn't be read. Trying again…",
   "retry-http": "Gemini returned an error. Trying again…",
 };
-
-const SUGGESTED_PROMPTS = [
-  "Why did this grade land where it did?",
-  "What should I try at the flagged moments?",
-  "How can I tighten the middle of the answer?",
-];
 
 const SCORECARD_CATEGORIES = CATEGORY_FILTERS.filter((filter) => filter.id !== "all");
 
@@ -49,6 +44,7 @@ const VideoCritique = ({
   activeCategory = "all",
   onCategoryFilter,
   onCritique,
+  interview = null,
 }) => {
   const chatFieldId = useId();
   const sessionRef = useRef(null);
@@ -66,6 +62,9 @@ const VideoCritique = ({
   const [chatError, setChatError] = useState(null);
   const [liveReply, setLiveReply] = useState("");
   const panels = feedbackPanels(messages.length);
+  const suggestions = suggestionsFor(interview);
+  const contextNote = critiqueNoteFor(interview);
+  const coachNote = coachNoteFor(interview);
 
   useEffect(() => {
     if (!videoFile) {
@@ -97,6 +96,8 @@ const VideoCritique = ({
     startCritiqueSession({
       videoFile,
       question,
+      contextNote,
+      coachNote,
       signal: controller.signal,
       onProgress: (nextPhase) => {
         if (generationRef.current !== generation) return;
@@ -121,7 +122,7 @@ const VideoCritique = ({
       generationRef.current += 1;
       controller.abort();
     };
-  }, [videoFile, question, retryCount]);
+  }, [videoFile, question, retryCount, contextNote, coachNote]);
 
   useEffect(() => {
     if (status === "ready" && critique) onCritique?.(critique);
@@ -357,7 +358,7 @@ const VideoCritique = ({
             ) : null}
             {showSuggestions ? (
               <div className="chat-suggestions" role="group" aria-label="Suggested prompts">
-                {SUGGESTED_PROMPTS.map((prompt) => (
+                {suggestions.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -454,4 +455,9 @@ VideoCritique.propTypes = {
   activeCategory: PropTypes.string,
   onCategoryFilter: PropTypes.func,
   onCritique: PropTypes.func,
+  interview: PropTypes.shape({
+    kind: PropTypes.string,
+    fieldId: PropTypes.string,
+    jobDescription: PropTypes.string,
+  }),
 };
