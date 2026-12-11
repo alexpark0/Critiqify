@@ -258,6 +258,79 @@ const MARKETING_PROMPTS = [
   },
 ];
 
+const QUANT_PROMPTS = [
+  {
+    id: "qt-coin",
+    theme: "deciding whether a coin is biased",
+    question: "How would you decide whether a coin that landed heads six times in a row is biased enough to bet on?",
+  },
+  {
+    id: "qt-dice",
+    theme: "a dice probability you would explain quickly",
+    question: "What is the probability that two dice sum to at least 10, and how would you explain that out loud?",
+  },
+  {
+    id: "qt-bayes",
+    theme: "updating a probability after new evidence",
+    question: "How do you update your probability after you see one piece of evidence for an event you thought was unlikely?",
+  },
+  {
+    id: "qt-ev",
+    theme: "expected value of a risky bet",
+    question: "Walk me through the expected value of a bet that pays 3 to 1 and wins about one time in three.",
+  },
+  {
+    id: "qt-edge",
+    theme: "whether a small edge is worth taking",
+    question: "When is a small edge worth trading, and when would you pass even if the expected value is positive?",
+  },
+  {
+    id: "qt-market",
+    theme: "making a two-sided market",
+    question: "How would you make a two-sided market on whether it rains tomorrow in a city you know?",
+  },
+  {
+    id: "qt-spread",
+    theme: "setting a bid and an offer",
+    question: "How do you set the spread when someone asks you to quote a bid and an offer on a number you are unsure of?",
+  },
+  {
+    id: "qt-adverse",
+    theme: "getting filled only when you are wrong",
+    question: "What might it tell you if you keep getting filled only when your price was wrong?",
+  },
+  {
+    id: "qt-estimate",
+    theme: "estimating trading volume",
+    question: "How would you estimate the number of shares traded in a large stock on a typical day?",
+  },
+  {
+    id: "qt-mental",
+    theme: "a mental calculation you would talk through",
+    question: "Without a calculator, how would you estimate 17 percent of 480, and how sure would you say you are?",
+  },
+  {
+    id: "qt-why",
+    theme: "why trading rather than another quantitative job",
+    question: "Why do you want to work in trading rather than in another quantitative job?",
+  },
+  {
+    id: "qt-loss",
+    theme: "handling a loss",
+    question: "Tell me about a time you were wrong, lost something that mattered, and what you changed afterward.",
+  },
+  {
+    id: "qt-size",
+    theme: "how much risk to take",
+    question: "Describe how you would decide how much to risk when you are confident but not certain.",
+  },
+  {
+    id: "qt-streak",
+    theme: "staying disciplined after losses",
+    question: "How have you stayed disciplined after several losses in a row?",
+  },
+];
+
 export const INTERVIEW_FIELDS = [
   {
     id: "software",
@@ -274,6 +347,14 @@ export const INTERVIEW_FIELDS = [
     audience: "finance roles",
     blurb: "Valuation, modeling, and decisions under uncertainty.",
     prompts: FINANCE_PROMPTS,
+  },
+  {
+    id: "quant",
+    label: "Quant Trading & Research",
+    chip: "Quant trading & research",
+    audience: "quant trading and research roles",
+    blurb: "Probability, expected value, markets, and how you handle a loss.",
+    prompts: QUANT_PROMPTS,
   },
   {
     id: "consulting",
@@ -330,6 +411,7 @@ const SUGGESTION_OPENERS = [
 const TAILORED_SUGGESTION = {
   software: "Does this sound like a software engineer they'd trust?",
   finance: "Would this answer hold up in a finance interview?",
+  quant: "Does this show how I'd think about risk and expected value?",
   consulting: "Is this structured the way consulting interviewers expect?",
   behavioral: "How can I tighten the middle of the answer?",
   product: "Does this show how I'd make a product decision?",

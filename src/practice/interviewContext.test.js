@@ -35,10 +35,10 @@ function memory() {
 }
 
 test("each field has its own question pool, and general behavioral keeps the shared one", () => {
-  assert.equal(INTERVIEW_FIELDS.length, 7);
+  assert.equal(INTERVIEW_FIELDS.length, 8);
   assert.deepEqual(
     INTERVIEW_FIELDS.map((field) => field.id),
-    ["software", "finance", "consulting", "behavioral", "product", "data", "marketing"],
+    ["software", "finance", "quant", "consulting", "behavioral", "product", "data", "marketing"],
   );
   const ids = [];
   for (const field of INTERVIEW_FIELDS) {
@@ -57,6 +57,20 @@ test("each field has its own question pool, and general behavioral keeps the sha
   assert.equal(fieldById("nope"), null);
   assert.match(fieldById("finance").prompts[0].question, /value a company/i);
   assert.match(fieldById("software").prompts.map((item) => item.question).join(" "), /bug|code|URL shortener/i);
+  const quant = fieldById("quant");
+  assert.equal(quant.chip, "Quant trading & research");
+  assert.ok(quant.prompts.length >= 10);
+  assert.ok(quant.prompts.length <= 15);
+  const quantText = quant.prompts.map((item) => item.question).join(" ");
+  assert.match(quantText, /probability|biased|dice/i);
+  assert.match(quantText, /expected value/i);
+  assert.match(quantText, /market|bid and an offer|spread/i);
+  assert.match(quantText, /without a calculator|17 percent/i);
+  assert.match(quantText, /why do you want to work in trading/i);
+  assert.match(quantText, /loss|losses/i);
+  assert.match(suggestionsFor({ kind: "field", fieldId: "quant" })[2], /expected value/i);
+  assert.match(critiqueNoteFor({ kind: "field", fieldId: "quant" }), /Quant Trading & Research/);
+  assert.match(coachNoteFor({ kind: "field", fieldId: "quant" }), /Quant Trading & Research/);
 });
 
 test("a field shuffle stays inside that field and can avoid the last question", () => {
