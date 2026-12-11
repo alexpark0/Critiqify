@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CritiqueError } from "./critiqueFormat.js";
-import { pollFileUntilActive } from "./critiqueClient.js";
+import { followUpInstruction, pollFileUntilActive } from "./critiqueClient.js";
 
 function clockedSleep(clock) {
   return async (ms) => {
@@ -115,4 +115,14 @@ test("pollFileUntilActive does not retry an authentication failure", async () =>
     },
   );
   assert.equal(reads, 1);
+});
+
+test("follow-up instruction keeps the coach role and can name the interview", () => {
+  const plain = followUpInstruction("");
+  assert.match(plain, /interview coach in a follow-up conversation/);
+  assert.equal(plain.includes("Finance"), false);
+  const finance = followUpInstruction("The candidate is preparing for Finance interviews.");
+  assert.match(finance, /interview coach in a follow-up conversation/);
+  assert.match(finance, /Finance interviews/);
+  assert.match(finance, /filler words/);
 });

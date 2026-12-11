@@ -56,6 +56,13 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     activeCategory = "all",
     demo = false,
     onTakeSaved,
+    prompts = null,
+    memoryKey = "",
+    audience = "",
+    jobDescription = "",
+    questionLocked = false,
+    questionNote = "",
+    leading = null,
   },
   ref,
 ) {
@@ -371,14 +378,23 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     recordingStatus === "recording" ? "recording" : recordedVideo ? "playback" : "idle";
 
   return (
-    <div>
-      <h2 id="recorder-heading">Video Recorder</h2>
+    <div className="recorder-stack">
+      <div className="recorder-title-row">
+        <h2 id="recorder-heading">Video Recorder</h2>
+        {leading}
+      </div>
       <SampleQuestion
         question={question}
         onQuestion={onQuestion}
         elapsedSeconds={elapsed}
         playbackSeconds={playbackSeconds}
         mode={timerMode}
+        prompts={prompts}
+        memoryKey={memoryKey}
+        audience={audience}
+        jobDescription={jobDescription}
+        locked={questionLocked}
+        note={questionNote}
       />
       {error ? (
         <p className="status status-error" role="alert">
@@ -386,28 +402,30 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         </p>
       ) : null}
 
-      {!recordedVideo ? (
-        <div className="preview-frame">
-          <video
-            ref={liveVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="live-player"
+      <div className="preview-fit">
+        {!recordedVideo ? (
+          <div className="preview-frame">
+            <video
+              ref={liveVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className="live-player"
+            />
+            {!permission ? (
+              <p className="preview-hint">Camera preview will show here.</p>
+            ) : null}
+          </div>
+        ) : (
+          <RecordedPlayer
+            ref={ref}
+            src={recordedVideo}
+            markers={markers}
+            activeCategory={activeCategory}
+            onTimeUpdate={setPlaybackSeconds}
           />
-          {!permission ? (
-            <p className="preview-hint">Camera preview will show here.</p>
-          ) : null}
-        </div>
-      ) : (
-        <RecordedPlayer
-          ref={ref}
-          src={recordedVideo}
-          markers={markers}
-          activeCategory={activeCategory}
-          onTimeUpdate={setPlaybackSeconds}
-        />
-      )}
+        )}
+      </div>
       {!demo && !consented && !permission && recordingStatus !== "recording" ? (
         <RecordingNotice onAccept={acceptNoticeAndOpenCamera} busy={isRequesting} />
       ) : null}
@@ -486,4 +504,11 @@ VideoRecorder.propTypes = {
   activeCategory: PropTypes.string,
   demo: PropTypes.bool,
   onTakeSaved: PropTypes.func,
+  prompts: PropTypes.array,
+  memoryKey: PropTypes.string,
+  audience: PropTypes.string,
+  jobDescription: PropTypes.string,
+  questionLocked: PropTypes.bool,
+  questionNote: PropTypes.string,
+  leading: PropTypes.node,
 };

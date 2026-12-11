@@ -54,7 +54,7 @@ Supabase's free plan includes 1 GB of storage and caps each upload at 50 MB, so 
 
 ## Privacy
 
-The Record page shows a notice before the camera turns on for the first time: what gets recorded, that every finished recording goes to Gemini, and how long saved recordings are kept. The [privacy notice](src/pages/PrivacyFooter.jsx) at the bottom of the landing page (`/#privacy`; `/privacy` redirects there) has the details, and **Delete all my data** at the bottom of the Logs page removes every recording, log, and local score and signs the browser out of its anonymous account. Gemini's own copies of uploaded clips expire after 48 hours.
+The Practice page shows a notice before the camera turns on for the first time: what gets recorded, that every finished recording goes to Gemini, and how long saved recordings are kept. The [privacy notice](src/pages/PrivacyFooter.jsx) at the bottom of the landing page (`/#privacy`; `/privacy` redirects there) has the details, and **Delete all my data** at the bottom of the Logs page removes every recording, log, and local score and signs the browser out of its anonymous account. Gemini's own copies of uploaded clips expire after 48 hours.
 
 On Gemini's free tier, Google may use what you send to improve its products. Recordings are interview videos of real people, so use a key from a Google Cloud project with billing turned on. Then update the privacy notice's Gemini paragraph to say so.
 

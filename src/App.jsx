@@ -15,10 +15,16 @@ import Logs from "./pages/Videos";
 
 const titles = {
   "/": "Critiqify",
-  "/record": "Record · Critiqify",
+  "/practice": "Practice · Critiqify",
+  "/record": "Practice · Critiqify",
   "/logs": "Logs · Critiqify",
   // /privacy redirects home. Keep this so the title doesn't flash as missing.
   "/privacy": "Critiqify",
+};
+
+const LegacyRecordRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/practice", search }} replace />;
 };
 
 const DocumentTitle = () => {
@@ -54,7 +60,8 @@ const App = () => {
       <main id="main">
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/record" element={<RecordPage />} />
+          <Route path="/practice" element={<RecordPage />} />
+          <Route path="/record" element={<LegacyRecordRedirect />} />
           <Route path="/logs" element={<Logs />} />
           <Route
             path="/privacy"
@@ -65,6 +72,7 @@ const App = () => {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <footer className="site-footer" aria-hidden="true" />
     </Router>
   );
 };

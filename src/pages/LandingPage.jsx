@@ -7,7 +7,7 @@ import PrivacyFooter from "./PrivacyFooter";
 const steps = [
   {
     title: "Get a sample question",
-    body: "Generate a practice prompt on the record page, or bring one you already have.",
+    body: "Choose a field or paste a job description, then get a question that fits.",
   },
   {
     title: "Record your answer",
@@ -47,8 +47,8 @@ const LandingPage = () => {
             Interview Prep
           </h1>
           <p className="lede">Ace your interviews with Critiqify.</p>
-          <Link to="/record" className="button">
-            Start Recording
+          <Link to="/practice" className="button">
+            Start practicing
           </Link>
         </div>
         <button type="button" className="scroll-cue" onClick={scrollToHowTo}>
@@ -76,8 +76,8 @@ const LandingPage = () => {
               </li>
             ))}
           </ol>
-          <Link to="/record" className="button how-to-action">
-            Start Recording
+          <Link to="/practice" className="button how-to-action">
+            Start practicing
           </Link>
         </div>
       </section>
