@@ -6,23 +6,36 @@
 
 .record-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.9fr);
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "recorder"
+    "critique"
+    "chat";
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .record-stage > * {
   min-width: 0;
+  min-height: 0;
+}
+
+.recorder-panel {
+  grid-area: recorder;
+}
+
+.critique-column {
+  grid-area: critique;
+}
+
+.chat-column {
+  grid-area: chat;
 }
 
 .record-stage .panel {
   margin: 0;
 }
 
-.record-intro {
-  margin: 0 auto 8px;
-  max-width: 38rem;
-}
 
 .teleprompter {
   width: min(100%, 800px);
@@ -371,9 +384,144 @@ button.timeline-marker:focus-visible .marker-tip {
   }
 }
 
-@media (max-width: 860px) {
+@media (min-width: 1100px) {
+  body:has(.record-page) #root {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:has(.record-page) #main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:has(.record-page) .site-footer {
+    flex: 0 0 16px;
+    width: min(1480px, calc(100% - 32px));
+    height: 16px;
+    margin: 0 auto;
+    padding: 0;
+    border-top: 0;
+    line-height: 16px;
+  }
+
+  .record-page {
+    width: min(1480px, calc(100% - 32px));
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    /* Same 16px as the column gap and the footer band under the panels. */
+    padding: 16px 0 0;
+    overflow: visible;
+  }
+
   .record-stage {
-    grid-template-columns: 1fr;
+    flex: 1 1 auto;
+    align-self: stretch;
+    min-height: 0;
+    height: auto;
+    grid-template-columns: minmax(220px, 0.82fr) minmax(0, 1.36fr) minmax(220px, 0.82fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "chat recorder critique";
+  }
+
+  .record-stage > .recorder-panel,
+  .record-stage > .feedback-column {
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+    align-self: stretch;
+    overflow: hidden;
+  }
+
+  .record-stage > .feedback-column .feedback-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    /* Keep a long scorecard from stretching the page. */
+    contain: paint;
+  }
+
+  .recorder-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .recorder-stack {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+  }
+
+  .preview-fit {
+    flex: 1 1 auto;
+    min-height: 120px;
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    /* Room for the frame's 1px ring so overflow doesn't shave the top and bottom. */
+    padding: 2px;
+    box-sizing: border-box;
+    overflow: visible;
+    container-type: size;
+  }
+
+  .preview-fit > .preview-frame {
+    box-sizing: border-box;
+    width: min(100cqw, calc(100cqh * 16 / 9));
+    height: auto;
+    max-height: 100cqh;
+    aspect-ratio: 16 / 9;
+    margin: 0;
+  }
+
+  .recorder-stack .recording-notice,
+  .recorder-stack .recorded-player,
+  .recorder-stack .recorder-controls,
+  .recorder-stack > .status {
+    flex: 0 0 auto;
+  }
+
+  .recorder-stack .recording-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .recorder-stack .recording-notice h3,
+  .recorder-stack .recording-notice p,
+  .recorder-stack .recording-notice button {
+    flex: 0 0 auto;
+  }
+
+  .recorder-stack .recording-notice ul {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow: auto;
+  }
+
+  .recorder-stack .recorded-player {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .recorder-stack .recorded-player textarea {
+    min-height: 52px;
   }
 }
 

@@ -3,10 +3,17 @@ import test from "node:test";
 import { DEMO_QUESTION } from "../demo/demoMode.js";
 import {
   BEHAVIORAL_THEMES,
+  LAST_SAMPLE_KEY,
   MOCK_SAMPLE_QUESTIONS,
+  SAMPLE_PROMPTS,
   initialSampleVariant,
   mockSampleQuestion,
+  orderSamplePrompts,
+  readLastShownIds,
+  rememberShownId,
   sampleQuestionPrompt,
+  shuffleItems,
+  themeIndexForPrompt,
 } from "./sampleQuestions.js";
 
 const FIELD_SPECIFIC =
@@ -90,6 +97,102 @@ test("mock and demo questions are varied behavioral prompts", () => {
   );
   assert.equal(mockSampleQuestion(-1), MOCK_SAMPLE_QUESTIONS.at(-1));
   assert.equal(DEMO_QUESTION, MOCK_SAMPLE_QUESTIONS[0]);
+});
+
+test("the pool has unique ids and more than a handful of behavioral questions", () => {
+  assert.ok(SAMPLE_PROMPTS.length >= 18);
+  assert.equal(SAMPLE_PROMPTS.length, BEHAVIORAL_THEMES.length);
+  const ids = SAMPLE_PROMPTS.map((item) => item.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ids) assert.match(id, /^[a-z0-9-]+$/);
+  assert.equal(SAMPLE_PROMPTS[0].id, "conflict");
+});
+
+test("fisher-yates swaps with the random source and does not mutate the pool", () => {
+  const items = ["a", "b", "c", "d"];
+  const draws = [0.99, 0, 0.5];
+  let cursor = 0;
+  const shuffled = shuffleItems(items, () => draws[cursor++]);
+  assert.deepEqual(shuffled, ["c", "b", "a", "d"]);
+  assert.deepEqual(items, ["a", "b", "c", "d"]);
+  assert.equal(cursor, 3);
+  assert.notEqual(shuffled, items);
+});
+
+test("each visit shuffles the full pool and keeps last-shown questions off the front", () => {
+  const memory = {
+    map: new Map(),
+    getItem(key) {
+      return this.map.has(key) ? this.map.get(key) : null;
+    },
+    setItem(key, value) {
+      this.map.set(key, value);
+    },
+  };
+
+  assert.deepEqual(readLastShownIds(memory), []);
+  assert.deepEqual(readLastShownIds(null), []);
+  const remembered = rememberShownId(SAMPLE_PROMPTS[0].id, memory);
+  assert.deepEqual(remembered, [SAMPLE_PROMPTS[0].id]);
+  assert.equal(memory.getItem(LAST_SAMPLE_KEY), JSON.stringify([SAMPLE_PROMPTS[0].id]));
+  rememberShownId(SAMPLE_PROMPTS[0].id, memory);
+  assert.deepEqual(readLastShownIds(memory), [SAMPLE_PROMPTS[0].id]);
+  rememberShownId("", memory);
+  assert.deepEqual(readLastShownIds(memory), [SAMPLE_PROMPTS[0].id]);
+
+  const broken = {
+    getItem() {
+      throw new Error("blocked");
+    },
+    setItem() {
+      throw new Error("blocked");
+    },
+  };
+  assert.deepEqual(readLastShownIds(broken), []);
+  assert.deepEqual(rememberShownId("conflict", broken), ["conflict"]);
+
+  const previous = [SAMPLE_PROMPTS[0].id, "not-a-real-id"];
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const order = orderSamplePrompts({ previousIds: previous });
+    assert.equal(order.length, SAMPLE_PROMPTS.length);
+    assert.equal(new Set(order.map((item) => item.id)).size, order.length);
+    assert.notEqual(order[0].id, SAMPLE_PROMPTS[0].id);
+    assert.ok(order.some((item) => item.id === SAMPLE_PROMPTS[0].id));
+  }
+
+  const draws = [0, 0, 0];
+  let cursor = 0;
+  const moved = orderSamplePrompts({
+    previousIds: ["conflict"],
+    random: () => draws[cursor++],
+    prompts: SAMPLE_PROMPTS.slice(0, 4),
+  });
+  assert.deepEqual(
+    moved.map((item) => item.id),
+    ["failure", "authority", "deadline", "conflict"],
+  );
+  assert.equal(cursor, 3);
+});
+
+test("repeated draws are not a fixed prefix or a cached order", () => {
+  const original = SAMPLE_PROMPTS.map((item) => item.id).slice(0, 5).join();
+  const firsts = new Set();
+  const orders = new Set();
+  let prefixHits = 0;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const order = orderSamplePrompts();
+    const ids = order.map((item) => item.id);
+    firsts.add(ids[0]);
+    orders.add(ids.join());
+    if (ids.slice(0, 5).join() === original) prefixHits += 1;
+    assert.equal(ids.length, SAMPLE_PROMPTS.length);
+  }
+  assert.ok(firsts.size >= 4);
+  assert.ok(orders.size >= 4);
+  assert.ok(prefixHits < 3);
+  assert.equal(themeIndexForPrompt(SAMPLE_PROMPTS[4]), 4);
+  assert.equal(themeIndexForPrompt(null), 0);
+  assert.equal(themeIndexForPrompt({ id: "missing" }), 0);
 });
 
 test("the next sample starts on a different theme when a question is already showing", () => {

@@ -371,7 +371,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     recordingStatus === "recording" ? "recording" : recordedVideo ? "playback" : "idle";
 
   return (
-    <div>
+    <div className="recorder-stack">
       <h2 id="recorder-heading">Video Recorder</h2>
       <SampleQuestion
         question={question}
@@ -386,28 +386,30 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         </p>
       ) : null}
 
-      {!recordedVideo ? (
-        <div className="preview-frame">
-          <video
-            ref={liveVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="live-player"
+      <div className="preview-fit">
+        {!recordedVideo ? (
+          <div className="preview-frame">
+            <video
+              ref={liveVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className="live-player"
+            />
+            {!permission ? (
+              <p className="preview-hint">Camera preview will show here.</p>
+            ) : null}
+          </div>
+        ) : (
+          <RecordedPlayer
+            ref={ref}
+            src={recordedVideo}
+            markers={markers}
+            activeCategory={activeCategory}
+            onTimeUpdate={setPlaybackSeconds}
           />
-          {!permission ? (
-            <p className="preview-hint">Camera preview will show here.</p>
-          ) : null}
-        </div>
-      ) : (
-        <RecordedPlayer
-          ref={ref}
-          src={recordedVideo}
-          markers={markers}
-          activeCategory={activeCategory}
-          onTimeUpdate={setPlaybackSeconds}
-        />
-      )}
+        )}
+      </div>
       {!demo && !consented && !permission && recordingStatus !== "recording" ? (
         <RecordingNotice onAccept={acceptNoticeAndOpenCamera} busy={isRequesting} />
       ) : null}
