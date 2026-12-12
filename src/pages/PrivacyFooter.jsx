@@ -16,9 +16,9 @@ const PrivacyFooter = () => (
     aria-labelledby="privacy-title"
   >
     <div className="privacy-footer-inner">
-      <h2 id="privacy-title">Privacy</h2>
+      <h2 id="privacy-title">Privacy Notice</h2>
       <p className="privacy-updated">Last updated December 6, 2026</p>
-      <p>
+      <p className="privacy-lede">
         Critiqify is a practice tool. This page explains what it collects, where
         that data goes, and how to delete it.
       </p>
@@ -107,6 +107,7 @@ const PrivacyFooter = () => (
           </ul>
         </section>
       </div>
+      <p className="privacy-legal">© 2026 Critiqify</p>
     </div>
   </footer>
 );

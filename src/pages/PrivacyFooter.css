@@ -2,7 +2,7 @@
   scroll-margin-top: calc(var(--nav-h) + 12px);
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 20px 16px 32px;
+  padding: 28px 24px 22px;
   text-align: left;
 }
 
@@ -11,18 +11,38 @@
   margin: 0 auto;
   color: var(--text-soft);
   font-size: 0.8125rem;
-  line-height: 1.45;
+  line-height: 1.65;
+}
+
+.privacy-footer h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text);
+}
+
+.privacy-footer .privacy-updated {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  text-align: left;
+  color: var(--text-soft);
+}
+
+.privacy-footer .privacy-lede {
+  margin: 0.85rem 0 0;
+  color: var(--text-soft);
+  font-size: inherit;
 }
 
 .privacy-sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.85rem 1.5rem;
+  gap: 1.35rem 2rem;
   align-items: start;
-}
-
-.privacy-sections h3 {
-  margin-top: 0;
+  margin-top: 1.35rem;
 }
 
 @media (min-width: 700px) {
@@ -37,32 +57,18 @@
   }
 }
 
-.privacy-footer h2,
-.privacy-updated {
-  text-align: center;
-  color: var(--text-soft);
-}
-
-.privacy-footer h2 {
-  margin: 0 0 0.15rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-
-.privacy-updated {
-  margin: 0 0 0.7rem;
-  font-size: 0.75rem;
-}
-
 .privacy-footer h3 {
-  margin: 0.85rem 0 0.2rem;
-  font-size: 0.8125rem;
+  margin: 0 0 0.55rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
   color: var(--text);
 }
 
 .privacy-footer p {
-  margin: 0 0 0.4rem;
+  margin: 0;
   color: var(--text-soft);
   font-size: inherit;
 }
@@ -70,10 +76,12 @@
 .privacy-footer ul {
   margin: 0;
   padding-left: 1.15rem;
+  list-style: disc;
 }
 
 .privacy-footer li {
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.45rem;
+  padding-left: 0.15rem;
 }
 
 .privacy-footer li:last-child {
@@ -86,5 +94,14 @@
 }
 
 .privacy-footer a {
+  color: var(--text-soft);
+}
+
+.privacy-footer .privacy-legal {
+  margin: 1.35rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
   color: var(--text-soft);
 }
