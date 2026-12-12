@@ -1,6 +1,8 @@
 import "./LandingPage.css";
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { IoIosArrowDown } from "react-icons/io";
+import PrivacyFooter from "./PrivacyFooter";
 
 const steps = [
   {
@@ -22,6 +24,13 @@ const steps = [
 ];
 
 const LandingPage = () => {
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash !== "#privacy") return;
+    document.getElementById("privacy")?.scrollIntoView();
+  }, [hash]);
+
   const scrollToHowTo = () => {
     document.getElementById("how-to")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -72,6 +81,7 @@ const LandingPage = () => {
           </Link>
         </div>
       </section>
+      <PrivacyFooter />
     </div>
   );
 };

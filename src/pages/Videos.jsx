@@ -614,9 +614,7 @@ const Logs = () => {
           <h2 id="data-controls-heading">Your data</h2>
           <p>
             Saved recordings and logs are deleted automatically after{" "}
-            {RECORDING_RETENTION_DAYS} days. The{" "}
-            <Link to="/privacy">privacy notice</Link> explains where your
-            recordings go.
+            {RECORDING_RETENTION_DAYS} days.
           </p>
           {deleteAllState === "idle" ? (
             <div className="log-actions">

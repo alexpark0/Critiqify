@@ -1,3 +1,5 @@
 # Single-page app: serve index.html for every path so refreshing or opening
-# /record, /logs, or /privacy directly works. Real files (assets, images) still win.
+# /practice, /record, or /logs directly works. The app sends /record to
+# /practice and /privacy to /#privacy.
+# Real files (assets, images) still win.
 /*  /index.html  200
