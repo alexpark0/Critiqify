@@ -20,7 +20,11 @@ import {
   storeJdResult,
   writeStoredContext,
 } from "../practice/interviewContext.js";
-import { scoresFromCritique, upsertPracticeScore } from "../practice/practiceStats.js";
+import {
+  scorePatchForSavedTake,
+  scoresFromCritique,
+  upsertPracticeScore,
+} from "../practice/practiceStats.js";
 import { extractTimelineMarkers } from "../playback/markers.js";
 import ContextPicker from "./ContextPicker.jsx";
 import "./ContextPicker.css";
@@ -53,6 +57,8 @@ const PracticeSession = ({ context, demo, onChange }) => {
   const [critique, setCritique] = useState(null);
   const [activeCategory, setActiveCategory] = useState("all");
   const playerRef = useRef(null);
+  const savedTakeRef = useRef(null);
+  const scoresByTakeRef = useRef(new Map());
   const markers = useMemo(() => extractTimelineMarkers(critique), [critique]);
   const interview = useMemo(
     () => ({
@@ -117,21 +123,37 @@ const PracticeSession = ({ context, demo, onChange }) => {
     setRecordingId(meta?.id || "");
     setCritique(null);
     setActiveCategory("all");
+    savedTakeRef.current = null;
   }, []);
 
+  // A critique stays in memory until Save. If it finishes after that click,
+  // attach it to the take that was just stored and to no other recording.
   const handleCritique = useCallback((next) => {
     setCritique(next);
     if (demo || !next || !recordingId) return;
-    upsertPracticeScore({
-      id: recordingId,
-      scores: scoresFromCritique(next),
+    const scores = scoresFromCritique(next);
+    scoresByTakeRef.current.set(recordingId, scores);
+    const saved = savedTakeRef.current;
+    const patch = scorePatchForSavedTake({
+      takeId: recordingId,
+      savedId: saved?.id || "",
+      url: saved?.url || "",
+      scores,
     });
+    if (patch) upsertPracticeScore(patch);
   }, [demo, recordingId]);
 
   const handleTakeSaved = useCallback(({ id, url }) => {
     if (demo || !id) return;
-    upsertPracticeScore({ id, url });
-  }, [demo]);
+    if (recordingId === id) savedTakeRef.current = { id, url };
+    const patch = scorePatchForSavedTake({
+      takeId: id,
+      savedId: id,
+      url,
+      scores: scoresByTakeRef.current.get(id),
+    });
+    if (patch) upsertPracticeScore(patch);
+  }, [demo, recordingId]);
 
   const jobDescription = context.kind === "jd" && jdStatus === "ready" ? context.jobDescription : "";
   const questionNote =

@@ -9,6 +9,7 @@ import {
   practiceStreak,
   readScoreStore,
   removePracticeScores,
+  scorePatchForSavedTake,
   scoresFromCritique,
   sparklineGeometry,
   summarizePractice,
@@ -23,6 +24,52 @@ function memoryStorage() {
     setItem: (key, value) => data.set(key, String(value)),
   };
 }
+
+test("a critique is not stored until that take is saved", () => {
+  const scores = scoresFromCritique(mockCritique(""));
+  assert.equal(
+    scorePatchForSavedTake({
+      takeId: "10-26-2026-09.15.00",
+      savedId: "",
+      url: "",
+      scores,
+    }),
+    null,
+  );
+  assert.equal(
+    scorePatchForSavedTake({
+      takeId: "10-26-2026-09.15.00",
+      savedId: "10-27-2026-09.15.00",
+      url: "https://cdn.example/other.webm",
+      scores,
+    }),
+    null,
+  );
+  assert.deepEqual(
+    scorePatchForSavedTake({
+      takeId: "10-26-2026-09.15.00",
+      savedId: "10-26-2026-09.15.00",
+      url: "https://cdn.example/a.webm",
+      scores,
+    }),
+    {
+      id: "10-26-2026-09.15.00",
+      url: "https://cdn.example/a.webm",
+      scores,
+    },
+  );
+  assert.deepEqual(
+    scorePatchForSavedTake({
+      takeId: "10-26-2026-09.15.00",
+      savedId: "10-26-2026-09.15.00",
+      url: "https://cdn.example/a.webm",
+    }),
+    {
+      id: "10-26-2026-09.15.00",
+      url: "https://cdn.example/a.webm",
+    },
+  );
+});
 
 test("critique scores persist locally and merge onto saved logs by id or url", () => {
   const storage = memoryStorage();

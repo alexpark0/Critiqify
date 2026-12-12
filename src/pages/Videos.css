@@ -274,12 +274,25 @@
 }
 
 .data-controls {
-  margin-top: 40px;
+  margin: 40px auto 0;
   padding-top: 24px;
   border-top: 1px solid var(--line);
-  max-width: 720px;
+  max-width: 40rem;
+  text-align: center;
 }
 
 .data-controls h2 {
   font-size: 1.25rem;
+}
+
+.data-controls .log-actions {
+  justify-content: center;
+}
+
+.data-controls .log-confirm {
+  text-align: center;
+}
+
+.data-controls .status {
+  text-align: center;
 }
