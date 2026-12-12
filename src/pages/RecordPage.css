@@ -370,6 +370,18 @@ button.timeline-marker:focus-visible .marker-tip {
   color: #FFFFFF;
 }
 
+.recorded-player .button-quiet {
+  background: transparent;
+  color: #5A322A;
+  border-color: #B8B9B2;
+}
+
+.recorded-player .button-quiet:hover {
+  background: #E8E6E0;
+  border-color: #5A322A;
+  color: #5A322A;
+}
+
 .recording-dot {
   width: 10px;
   height: 10px;

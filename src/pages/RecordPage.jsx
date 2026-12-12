@@ -12,6 +12,13 @@ import {
 } from "../gemini/sampleQuestions.js";
 import { generateJobQuestions } from "../practice/generateJobQuestions.js";
 import {
+  attemptMatchesContext,
+  choiceMatchesAttempt,
+  questionReplacesAttempt,
+  searchForAttempt,
+} from "../practice/practiceAttempt.js";
+import { usePracticeAttempt } from "../practice/practiceAttemptContext.js";
+import {
   contextChipLabel,
   practiceSearch,
   readStoredContext,
@@ -20,21 +27,31 @@ import {
   storeJdResult,
   writeStoredContext,
 } from "../practice/interviewContext.js";
-import {
-  scorePatchForSavedTake,
-  scoresFromCritique,
-  upsertPracticeScore,
-} from "../practice/practiceStats.js";
 import { extractTimelineMarkers } from "../playback/markers.js";
 import ContextPicker from "./ContextPicker.jsx";
 import "./ContextPicker.css";
 import "./RecordPage.css";
 
+function interviewFromContext(context) {
+  return {
+    kind: context.kind,
+    fieldId: context.field?.id || "",
+    jobDescription: context.kind === "jd" ? context.jobDescription : "",
+  };
+}
+
 const PracticeSession = ({ context, demo, onChange }) => {
-  const memoryKey = sampleMemoryKey(context.kind === "jd" ? "jd" : context.field.id);
+  const attempt = usePracticeAttempt();
+  const memoryKey = sampleMemoryKey(
+    context.kind === "jd" ? "jd" : context.field.id,
+  );
   const audience =
-    context.kind === "field" && context.field.id !== "behavioral" ? context.field.audience : "";
-  const [jdPool, setJdPool] = useState(() => (context.kind === "jd" ? context.questions : null));
+    context.kind === "field" && context.field.id !== "behavioral"
+      ? context.field.audience
+      : "";
+  const [jdPool, setJdPool] = useState(() =>
+    context.kind === "jd" ? context.questions : null,
+  );
   const [jdStatus, setJdStatus] = useState(() => {
     if (context.kind !== "jd") return "ready";
     if (context.questions?.length) return "ready";
@@ -49,25 +66,34 @@ const PracticeSession = ({ context, demo, onChange }) => {
         : jdStatus === "fallback"
           ? SAMPLE_PROMPTS
           : null;
-  const poolKey = activePool ? activePool.map((item) => item.id).join("\n") : "";
+  const poolKey = activePool
+    ? activePool.map((item) => item.id).join("\n")
+    : "";
   const drawnKey = useRef("");
-  const [question, setQuestion] = useState(demo ? DEMO_QUESTION : "");
-  const [videoFile, setVideoFile] = useState(null);
-  const [recordingId, setRecordingId] = useState("");
-  const [critique, setCritique] = useState(null);
-  const [activeCategory, setActiveCategory] = useState("all");
-  const playerRef = useRef(null);
-  const savedTakeRef = useRef(null);
-  const scoresByTakeRef = useRef(new Map());
-  const markers = useMemo(() => extractTimelineMarkers(critique), [critique]);
-  const interview = useMemo(
-    () => ({
-      kind: context.kind,
-      fieldId: context.field?.id || "",
-      jobDescription: context.kind === "jd" ? context.jobDescription : "",
-    }),
-    [context.kind, context.field, context.jobDescription],
+  const restoredQuestion =
+    !demo && attempt.recordingId && attemptMatchesContext(attempt, context)
+      ? attempt.question
+      : "";
+  const restoredQuestionRef = useRef(restoredQuestion);
+  const [question, setQuestion] = useState(
+    demo ? DEMO_QUESTION : restoredQuestion || "",
   );
+  const [localVideoFile, setLocalVideoFile] = useState(null);
+  const [localCritique, setLocalCritique] = useState(null);
+  const [localCategory, setLocalCategory] = useState("all");
+  const playerRef = useRef(null);
+  const leaveRef = useRef(attempt.onPracticeLeave);
+  leaveRef.current = attempt.onPracticeLeave;
+  const videoFile = demo ? localVideoFile : attempt.videoFile;
+  const critique = demo ? localCritique : attempt.critique;
+  const activeCategory = demo ? localCategory : attempt.activeCategory;
+  const markers = useMemo(() => extractTimelineMarkers(critique), [critique]);
+  const interview = useMemo(() => interviewFromContext(context), [context]);
+
+  useEffect(() => {
+    if (demo) return undefined;
+    return () => leaveRef.current();
+  }, [demo]);
 
   useEffect(() => {
     if (context.kind !== "jd" || jdStatus !== "loading") return undefined;
@@ -101,7 +127,17 @@ const PracticeSession = ({ context, demo, onChange }) => {
   useEffect(() => {
     const token = `${demo ? "demo" : "live"}|${memoryKey}|${poolKey}`;
     if (drawnKey.current === token) return;
+    const restored = restoredQuestionRef.current;
+    if (!demo && restored && !poolKey) {
+      setQuestion(restored);
+      return;
+    }
     drawnKey.current = token;
+    if (!demo && restored) {
+      setQuestion(restored);
+      restoredQuestionRef.current = "";
+      return;
+    }
     if (demo) {
       setQuestion(DEMO_QUESTION);
       return;
@@ -118,44 +154,69 @@ const PracticeSession = ({ context, demo, onChange }) => {
     if (order[0]?.id) rememberShownId(order[0].id, undefined, memoryKey);
   }, [activePool, demo, memoryKey, poolKey]);
 
-  const handleRecordingReady = useCallback((file, meta) => {
-    setVideoFile(file);
-    setRecordingId(meta?.id || "");
-    setCritique(null);
-    setActiveCategory("all");
-    savedTakeRef.current = null;
+  const handleRecordingReady = useCallback(
+    (file, meta) => {
+      if (demo) {
+        setLocalVideoFile(file);
+        setLocalCritique(null);
+        setLocalCategory("all");
+        return;
+      }
+      if (!file) {
+        attempt.clearRecording();
+        return;
+      }
+      attempt.rememberRecording({
+        file,
+        recordingId: meta?.id || "",
+        question,
+        notes: "",
+        interview,
+      });
+    },
+    [demo, attempt, question, interview],
+  );
+
+  const handleQuestion = useCallback(
+    (next) => {
+      if (
+        questionReplacesAttempt(
+          question,
+          next,
+          !demo && Boolean(attempt.recordingId),
+        )
+      ) {
+        attempt.clearRecording();
+      }
+      setQuestion(next);
+    },
+    [question, demo, attempt],
+  );
+
+  const handleCritique = useCallback((next) => {
+    setLocalCritique(next);
   }, []);
 
-  // A critique stays in memory until Save. If it finishes after that click,
-  // attach it to the take that was just stored and to no other recording.
-  const handleCritique = useCallback((next) => {
-    setCritique(next);
-    if (demo || !next || !recordingId) return;
-    const scores = scoresFromCritique(next);
-    scoresByTakeRef.current.set(recordingId, scores);
-    const saved = savedTakeRef.current;
-    const patch = scorePatchForSavedTake({
-      takeId: recordingId,
-      savedId: saved?.id || "",
-      url: saved?.url || "",
-      scores,
-    });
-    if (patch) upsertPracticeScore(patch);
-  }, [demo, recordingId]);
+  const handleTakeSaved = useCallback(
+    ({ id, url }) => {
+      if (demo || !id) return;
+      attempt.commitSave({ id, url });
+    },
+    [demo, attempt],
+  );
 
-  const handleTakeSaved = useCallback(({ id, url }) => {
-    if (demo || !id) return;
-    if (recordingId === id) savedTakeRef.current = { id, url };
-    const patch = scorePatchForSavedTake({
-      takeId: id,
-      savedId: id,
-      url,
-      scores: scoresByTakeRef.current.get(id),
-    });
-    if (patch) upsertPracticeScore(patch);
-  }, [demo, recordingId]);
+  const handleDiscard = useCallback(() => {
+    if (demo) {
+      setLocalVideoFile(null);
+      setLocalCritique(null);
+      setLocalCategory("all");
+      return;
+    }
+    attempt.clearRecording();
+  }, [demo, attempt]);
 
-  const jobDescription = context.kind === "jd" && jdStatus === "ready" ? context.jobDescription : "";
+  const jobDescription =
+    context.kind === "jd" && jdStatus === "ready" ? context.jobDescription : "";
   const questionNote =
     jdStatus === "loading"
       ? "Writing questions from this job description…"
@@ -174,20 +235,52 @@ const PracticeSession = ({ context, demo, onChange }) => {
     </div>
   );
 
+  const sessionView = demo
+    ? null
+    : {
+        status: attempt.status,
+        phase: attempt.phase,
+        critique: attempt.critique,
+        error: attempt.error,
+        messages: attempt.messages,
+        draft: attempt.draft,
+        chatStatus: attempt.chatStatus,
+        chatError: attempt.chatError,
+        liveReply: attempt.liveReply,
+        onRetry: attempt.retryCritique,
+        onDraft: attempt.setDraft,
+        onSend: attempt.sendFollowUp,
+      };
+
   return (
     <div className="record-page">
       <h1 className="sr-only">Practice</h1>
       <div className="record-stage">
-        <section className="panel recorder-panel" aria-labelledby="recorder-heading">
+        <section
+          className="panel recorder-panel"
+          aria-labelledby="recorder-heading"
+        >
           <VideoRecorder
             ref={playerRef}
             question={question}
-            onQuestion={setQuestion}
+            onQuestion={handleQuestion}
             markers={markers}
             activeCategory={activeCategory}
             demo={demo}
             onRecordingReady={handleRecordingReady}
             onTakeSaved={handleTakeSaved}
+            onDiscard={handleDiscard}
+            restoredTake={
+              !demo && attempt.videoUrl
+                ? {
+                    url: attempt.videoUrl,
+                    file: attempt.videoFile,
+                    id: attempt.recordingId,
+                  }
+                : null
+            }
+            notes={demo ? undefined : attempt.notes}
+            onNotes={demo ? undefined : attempt.setNotes}
             prompts={activePool}
             memoryKey={memoryKey}
             audience={audience}
@@ -202,8 +295,9 @@ const PracticeSession = ({ context, demo, onChange }) => {
           question={question}
           interview={interview}
           activeCategory={activeCategory}
-          onCategoryFilter={setActiveCategory}
-          onCritique={handleCritique}
+          onCategoryFilter={demo ? setLocalCategory : attempt.setActiveCategory}
+          onCritique={demo ? handleCritique : undefined}
+          sessionView={sessionView}
           onSeek={(seconds) => playerRef.current?.seekTo(seconds)}
         />
       </div>
@@ -235,15 +329,53 @@ PracticeSession.propTypes = {
 const RecordPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const attempt = usePracticeAttempt();
   const [stick, setStick] = useState(0);
+  const [overridePicker, setOverridePicker] = useState(false);
   const active = useMemo(() => {
     // stick re-reads session storage when Continue keeps the same ?jd=1 URL.
     void stick;
     return resolvePracticeContext(location.search);
   }, [location.search, stick]);
 
+  useEffect(() => {
+    if (
+      !attempt.hydrated ||
+      overridePicker ||
+      active ||
+      !attempt.recordingId ||
+      !attempt.interview
+    ) {
+      return;
+    }
+    if (attempt.interview.kind === "jd") {
+      const stored = readStoredContext();
+      const same =
+        stored?.kind === "jd" &&
+        stored.jobDescription.trim() ===
+          attempt.interview.jobDescription.trim();
+      if (!same) {
+        writeStoredContext({
+          kind: "jd",
+          jobDescription: attempt.interview.jobDescription,
+        });
+        setStick((value) => value + 1);
+      }
+    }
+    const search = searchForAttempt(location.search, attempt);
+    if (search && search !== location.search) {
+      navigate({ pathname: "/practice", search }, { replace: true });
+    }
+  }, [attempt, overridePicker, active, location.search, navigate]);
+
+  useEffect(() => {
+    if (!attempt.hydrated || !active || !attempt.recordingId) return;
+    if (!attemptMatchesContext(attempt, active)) attempt.clearRecording();
+  }, [attempt, active]);
+
   const showPractice = (choice) => {
-    if (choice?.kind === "field" || choice?.kind === "jd") writeStoredContext(choice);
+    if (choice?.kind === "field" || choice?.kind === "jd")
+      writeStoredContext(choice);
     navigate({
       pathname: "/practice",
       search: practiceSearch(location.search, choice),
@@ -251,13 +383,35 @@ const RecordPage = () => {
     setStick((value) => value + 1);
   };
 
-  if (!active) {
-    return <ContextPicker initial={readStoredContext()} onContinue={showPractice} />;
+  if (!attempt.hydrated) return null;
+
+  if (!overridePicker && !active && attempt.recordingId) return null;
+
+  if (overridePicker || !active) {
+    return (
+      <ContextPicker
+        initial={readStoredContext()}
+        onContinue={(choice) => {
+          setOverridePicker(false);
+          if (
+            attempt.recordingId &&
+            !choiceMatchesAttempt(attempt.interview, choice)
+          ) {
+            attempt.clearRecording();
+          }
+          showPractice(choice);
+        }}
+      />
+    );
   }
 
   return (
     <PracticeSession
-      key={active.kind === "field" ? `field:${active.field.id}` : `jd:${active.jobDescription}`}
+      key={
+        active.kind === "field"
+          ? `field:${active.field.id}`
+          : `jd:${active.jobDescription}`
+      }
       context={active}
       demo={isDemoMode(location.search)}
       onChange={() => {
@@ -266,6 +420,7 @@ const RecordPage = () => {
             ? { kind: "jd", jobDescription: active.jobDescription }
             : { kind: "field", fieldId: active.field.id },
         );
+        setOverridePicker(true);
         showPractice(null);
       }}
     />

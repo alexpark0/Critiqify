@@ -12,6 +12,7 @@ import LandingPage from "./pages/LandingPage";
 import RecordPage from "./pages/RecordPage";
 import Navbar from "./Navbar";
 import Logs from "./pages/Videos";
+import PracticeAttemptProvider from "./practice/PracticeAttemptProvider.jsx";
 
 const titles = {
   "/": "Critiqify",
@@ -51,29 +52,31 @@ const NotFound = () => {
 
 const App = () => {
   return (
-    <Router>
-      <DocumentTitle />
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Navbar />
-      <main id="main">
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/practice" element={<RecordPage />} />
-          <Route path="/record" element={<LegacyRecordRedirect />} />
-          <Route path="/logs" element={<Logs />} />
-          <Route
-            path="/privacy"
-            element={
-              <Navigate to={{ pathname: "/", hash: "#privacy" }} replace />
-            }
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <footer className="site-footer" aria-hidden="true" />
-    </Router>
+    <PracticeAttemptProvider>
+      <Router>
+        <DocumentTitle />
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <Navbar />
+        <main id="main">
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/practice" element={<RecordPage />} />
+            <Route path="/record" element={<LegacyRecordRedirect />} />
+            <Route path="/logs" element={<Logs />} />
+            <Route
+              path="/privacy"
+              element={
+                <Navigate to={{ pathname: "/", hash: "#privacy" }} replace />
+              }
+            />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <footer className="site-footer" aria-hidden="true" />
+      </Router>
+    </PracticeAttemptProvider>
   );
 };
 

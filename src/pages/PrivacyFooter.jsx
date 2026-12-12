@@ -63,7 +63,8 @@ const PrivacyFooter = () => (
               standard request logs, such as IP addresses.
             </li>
             <li>
-              <strong>Your browser.</strong> Critique scores, and a note that
+              <strong>Your browser.</strong> The latest unsaved attempt stays in
+              this browser tab. Critique scores for saved takes, and a note that
               you have read the recording notice, are kept in this
               browser&rsquo;s local storage.
             </li>
@@ -82,7 +83,8 @@ const PrivacyFooter = () => (
             </li>
             <li>
               Recordings you don&rsquo;t save aren&rsquo;t stored by Critiqify.
-              They stay in your browser until you leave the page.
+              This browser tab keeps that attempt until you save it, discard it,
+              start a new attempt, pick a new question, or close the tab.
             </li>
           </ul>
         </section>

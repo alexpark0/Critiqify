@@ -333,12 +333,12 @@ const QUANT_PROMPTS = [
 
 export const INTERVIEW_FIELDS = [
   {
-    id: "software",
-    label: "Computer Science / Software Engineering",
-    chip: "Software engineering",
-    audience: "computer science and software engineering roles",
-    blurb: "Debugging, system design, and how you work on a team.",
-    prompts: SOFTWARE_PROMPTS,
+    id: "behavioral",
+    label: "General Behavioral",
+    chip: "General behavioral",
+    audience: "",
+    blurb: "Stories that work in any interview, with no industry assumed.",
+    prompts: SAMPLE_PROMPTS,
   },
   {
     id: "finance",
@@ -365,12 +365,12 @@ export const INTERVIEW_FIELDS = [
     prompts: CONSULTING_PROMPTS,
   },
   {
-    id: "behavioral",
-    label: "General Behavioral",
-    chip: "General behavioral",
-    audience: "",
-    blurb: "Stories that work in any interview, with no industry assumed.",
-    prompts: SAMPLE_PROMPTS,
+    id: "software",
+    label: "Computer Science / Software Engineering",
+    chip: "Software engineering",
+    audience: "computer science and software engineering roles",
+    blurb: "Debugging, system design, and how you work on a team.",
+    prompts: SOFTWARE_PROMPTS,
   },
   {
     id: "product",

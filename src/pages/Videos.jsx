@@ -5,7 +5,11 @@ import { Link } from "react-router-dom";
 import { isDemoMode } from "../demo/demoMode.js";
 import { ensureSession, supabase } from "../lib/supabase.js";
 import { RECORDING_RETENTION_DAYS } from "../lib/supabaseConfig.js";
-import { isBucketLink, playbackUrl, signRecordingUrls } from "../logs/recordingUrls.js";
+import {
+  isBucketLink,
+  playbackUrl,
+  signRecordingUrls,
+} from "../logs/recordingUrls.js";
 import { DELETE_ALL_COPY, deleteMyData } from "../privacy/deleteMyData.js";
 import { videoTypeForUrl } from "../record/recordingFormat.js";
 import {
@@ -21,6 +25,7 @@ import {
   saveLogNotes,
 } from "../logs/logActions.js";
 import PracticeSummary from "../practice/PracticeSummary.jsx";
+import { usePracticeAttempt } from "../practice/practiceAttemptContext.js";
 import {
   demoLogVideos,
   demoScoreRecords,
@@ -118,8 +123,8 @@ function LogCard({
         </p>
       ) : video.link ? (
         <p className="log-local-note">
-          The recording for this take is no longer stored. Its scores are
-          still saved on this device.
+          The recording for this take is no longer stored. Its scores are still
+          saved on this device.
         </p>
       ) : (
         <p className="log-local-note">
@@ -269,6 +274,7 @@ LogCard.propTypes = {
 };
 
 const Logs = () => {
+  const attempt = usePracticeAttempt();
   const demo = isDemoMode();
   const [demoState, setDemoState] = useState(() => {
     if (!isDemoMode()) return null;
@@ -356,7 +362,11 @@ const Logs = () => {
   // fails to play, sign it again before calling it broken.
   const handleBroken = async (video) => {
     const actionKey = logActionKey(video);
-    if (!demo && isBucketLink(video.link) && !resignedRef.current.has(actionKey)) {
+    if (
+      !demo &&
+      isBucketLink(video.link) &&
+      !resignedRef.current.has(actionKey)
+    ) {
       resignedRef.current.add(actionKey);
       const fresh = await signRecordingUrls(supabase, [video]);
       if (fresh[video.link]) {
@@ -390,6 +400,7 @@ const Logs = () => {
       setCardError(null);
       setCardNotice(null);
       setScoreRevision((value) => value + 1);
+      attempt.clearRecording();
       setDeleteAllMessage({ ok: true, text: result.message });
     } finally {
       pendingRef.current = false;
@@ -610,7 +621,10 @@ const Logs = () => {
           : null}
       </div>
       {!demo ? (
-        <section className="data-controls" aria-labelledby="data-controls-heading">
+        <section
+          className="data-controls"
+          aria-labelledby="data-controls-heading"
+        >
           <h2 id="data-controls-heading">Your data</h2>
           <p>
             Saved recordings and logs are deleted automatically after{" "}
@@ -641,7 +655,9 @@ const Logs = () => {
                   disabled={deleteAllState === "deleting"}
                   aria-describedby="delete-all-confirm"
                 >
-                  {deleteAllState === "deleting" ? "Deleting…" : "Delete everything"}
+                  {deleteAllState === "deleting"
+                    ? "Deleting…"
+                    : "Delete everything"}
                 </button>
                 <button
                   type="button"
