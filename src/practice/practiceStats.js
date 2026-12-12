@@ -105,6 +105,22 @@ function definedFields(partial) {
   return next;
 }
 
+/**
+ * Local score rows are shown as logs. Build one only for the take the user
+ * saved. A critique that has not been saved, or a save for a different
+ * recording, returns null so nothing is written.
+ */
+export function scorePatchForSavedTake({ takeId = "", savedId = "", url = "", scores } = {}) {
+  if (typeof savedId !== "string" || savedId.length === 0) return null;
+  if (savedId !== takeId) return null;
+  const patch = {
+    id: savedId,
+    url: typeof url === "string" ? url : "",
+  };
+  if (scores) patch.scores = scores;
+  return patch;
+}
+
 export function upsertPracticeScore(partial, storage = globalThis.localStorage) {
   const current = readScoreStore(storage);
   const incoming = definedFields(partial);

@@ -49,6 +49,8 @@ const VideoCritique = ({
   const chatFieldId = useId();
   const sessionRef = useRef(null);
   const generationRef = useRef(0);
+  const onCritiqueRef = useRef(onCritique);
+  onCritiqueRef.current = onCritique;
   const chatScrollRef = useRef(null);
   const draftRef = useRef(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -125,8 +127,10 @@ const VideoCritique = ({
   }, [videoFile, question, retryCount, contextNote, coachNote]);
 
   useEffect(() => {
-    if (status === "ready" && critique) onCritique?.(critique);
-  }, [status, critique, onCritique]);
+    // Notify once when this critique becomes ready. A new recording changes
+    // the parent callback, and that must not store the previous critique.
+    if (status === "ready" && critique) onCritiqueRef.current?.(critique);
+  }, [status, critique]);
 
   useEffect(() => {
     const log = chatScrollRef.current;
