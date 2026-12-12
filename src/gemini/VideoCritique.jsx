@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import TimestampText from "../playback/TimestampText.jsx";
 import {
@@ -8,7 +8,11 @@ import {
   toggleCategoryFilter,
 } from "../playback/markers.js";
 import { feedbackPanels } from "../record/feedbackTabs.js";
-import { coachNoteFor, critiqueNoteFor, suggestionsFor } from "../practice/interviewContext.js";
+import {
+  coachNoteFor,
+  critiqueNoteFor,
+  suggestionsFor,
+} from "../practice/interviewContext.js";
 import { startCritiqueSession } from "./critiqueClient.js";
 import { toCritiqueError } from "./critiqueFormat.js";
 import GeminiAlert from "./GeminiAlert.jsx";
@@ -23,7 +27,10 @@ const PHASE_COPY = {
   "retry-http": "Gemini returned an error. Trying again…",
 };
 
-const SCORECARD_CATEGORIES = CATEGORY_FILTERS.filter((filter) => filter.id !== "all");
+const SCORECARD_CATEGORIES = CATEGORY_FILTERS.filter(
+  (filter) => filter.id !== "all",
+);
+const EMPTY_MESSAGES = [];
 
 const PLACEHOLDER = {
   summary: "A short read of the whole answer will land here.",
@@ -45,7 +52,9 @@ const VideoCritique = ({
   onCategoryFilter,
   onCritique,
   interview = null,
+  sessionView = null,
 }) => {
+  const controlled = sessionView != null;
   const chatFieldId = useId();
   const sessionRef = useRef(null);
   const generationRef = useRef(0);
@@ -54,21 +63,46 @@ const VideoCritique = ({
   const chatScrollRef = useRef(null);
   const draftRef = useRef(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [status, setStatus] = useState(videoFile ? "loading" : "empty");
-  const [phase, setPhase] = useState("prepare");
-  const [critique, setCritique] = useState(null);
-  const [error, setError] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState("");
-  const [chatStatus, setChatStatus] = useState("idle");
-  const [chatError, setChatError] = useState(null);
-  const [liveReply, setLiveReply] = useState("");
+  const [internalStatus, setStatus] = useState(videoFile ? "loading" : "empty");
+  const [internalPhase, setPhase] = useState("prepare");
+  const [internalCritique, setCritique] = useState(null);
+  const [internalError, setError] = useState(null);
+  const [internalMessages, setMessages] = useState([]);
+  const [internalDraft, setDraft] = useState("");
+  const [internalChatStatus, setChatStatus] = useState("idle");
+  const [internalChatError, setChatError] = useState(null);
+  const [internalLiveReply, setLiveReply] = useState("");
+  const status = controlled ? sessionView.status || "empty" : internalStatus;
+  const phase = controlled ? sessionView.phase || "prepare" : internalPhase;
+  const critique = controlled ? sessionView.critique || null : internalCritique;
+  const error = controlled ? sessionView.error || null : internalError;
+  const viewMessages = sessionView?.messages;
+  const messages = useMemo(
+    () => (controlled ? viewMessages || EMPTY_MESSAGES : internalMessages),
+    [controlled, viewMessages, internalMessages],
+  );
+  const draft = controlled ? sessionView.draft || "" : internalDraft;
+  const chatStatus = controlled
+    ? sessionView.chatStatus || "idle"
+    : internalChatStatus;
+  const chatError = controlled
+    ? sessionView.chatError || null
+    : internalChatError;
+  const liveReply = controlled
+    ? sessionView.liveReply || ""
+    : internalLiveReply;
   const panels = feedbackPanels(messages.length);
   const suggestions = suggestionsFor(interview);
   const contextNote = critiqueNoteFor(interview);
   const coachNote = coachNoteFor(interview);
 
+  const updateDraft = (value) => {
+    if (controlled) sessionView.onDraft?.(value);
+    else setDraft(value);
+  };
+
   useEffect(() => {
+    if (controlled) return undefined;
     if (!videoFile) {
       generationRef.current += 1;
       sessionRef.current = null;
@@ -113,7 +147,8 @@ const VideoCritique = ({
         setStatus("ready");
       })
       .catch((caught) => {
-        if (controller.signal.aborted || generationRef.current !== generation) return;
+        if (controller.signal.aborted || generationRef.current !== generation)
+          return;
         const parsed = toCritiqueError(caught);
         if (parsed.kind === "aborted") return;
         setError(parsed);
@@ -124,13 +159,15 @@ const VideoCritique = ({
       generationRef.current += 1;
       controller.abort();
     };
-  }, [videoFile, question, retryCount, contextNote, coachNote]);
+  }, [controlled, videoFile, question, retryCount, contextNote, coachNote]);
 
   useEffect(() => {
     // Notify once when this critique becomes ready. A new recording changes
     // the parent callback, and that must not store the previous critique.
+    // A restored attempt reports its critique from the provider instead.
+    if (controlled) return;
     if (status === "ready" && critique) onCritiqueRef.current?.(critique);
-  }, [status, critique]);
+  }, [controlled, status, critique]);
 
   useEffect(() => {
     const log = chatScrollRef.current;
@@ -147,8 +184,13 @@ const VideoCritique = ({
   const sendFollowUp = async (event) => {
     event.preventDefault();
     const text = draft.trim();
+    if (!text || chatLocked || chatStatus === "sending") return;
+    if (controlled) {
+      await sessionView.onSend?.(text);
+      return;
+    }
     const session = sessionRef.current;
-    if (!text || chatLocked || chatStatus === "sending" || !session) return;
+    if (!session) return;
 
     const generation = generationRef.current;
     setDraft("");
@@ -178,14 +220,22 @@ const VideoCritique = ({
   };
 
   const applySuggestion = (prompt) => {
-    setDraft(prompt);
+    updateDraft(prompt);
     draftRef.current?.focus();
+  };
+
+  const retryCritique = () => {
+    if (controlled) sessionView.onRetry?.();
+    else setRetryCount((count) => count + 1);
   };
 
   const populated = status === "ready" && Boolean(critique);
   const categories = populated
     ? critique.categories
-    : SCORECARD_CATEGORIES.map((filter) => ({ name: filter.id, placeholder: true }));
+    : SCORECARD_CATEGORIES.map((filter) => ({
+        name: filter.id,
+        placeholder: true,
+      }));
   const filterLabel = populated
     ? activeCategory === "all"
       ? "All timeline markers"
@@ -215,11 +265,15 @@ const VideoCritique = ({
               kind={error.kind}
               message={error.message}
               detail={error.detail}
-              onRetry={() => setRetryCount((count) => count + 1)}
+              onRetry={retryCritique}
             />
           ) : null}
 
-          <div className={populated ? "critique-body" : "critique-body is-placeholder"}>
+          <div
+            className={
+              populated ? "critique-body" : "critique-body is-placeholder"
+            }
+          >
             <div className="summary-block">
               <h3>Overall</h3>
               <p className={populated ? undefined : "placeholder-copy"}>
@@ -235,14 +289,21 @@ const VideoCritique = ({
                 <h3>Did you answer it?</h3>
                 <p className={populated ? undefined : "placeholder-copy"}>
                   {populated ? (
-                    <TimestampText text={critique.addressedQuestion} onSeek={onSeek} />
+                    <TimestampText
+                      text={critique.addressedQuestion}
+                      onSeek={onSeek}
+                    />
                   ) : (
                     PLACEHOLDER.answered
                   )}
                 </p>
               </div>
             )}
-            <div className="filter-pills" role="group" aria-label="Filter timeline by category">
+            <div
+              className="filter-pills"
+              role="group"
+              aria-label="Filter timeline by category"
+            >
               {CATEGORY_FILTERS.map((filter) => (
                 <button
                   key={filter.id}
@@ -258,12 +319,16 @@ const VideoCritique = ({
             <div className="category-list">
               {categories.map((category) => {
                 const placeholder = Boolean(category.placeholder);
-                const meter = placeholder ? null : scoreMeterModel(category.score);
+                const meter = placeholder
+                  ? null
+                  : scoreMeterModel(category.score);
                 const active = activeCategory === category.name;
                 const label = categoryLabel(category.name);
                 return (
                   <article
-                    className={active ? "category-card is-active" : "category-card"}
+                    className={
+                      active ? "category-card is-active" : "category-card"
+                    }
                     key={category.name}
                   >
                     <div className="category-head">
@@ -296,7 +361,10 @@ const VideoCritique = ({
                           aria-valuetext={`${meter.value} out of 10`}
                           aria-label={`${label} score`}
                         >
-                          <span className="score-meter-fill" style={{ width: meter.width }} />
+                          <span
+                            className="score-meter-fill"
+                            style={{ width: meter.width }}
+                          />
                         </div>
                       )}
                       <p className="category-score">
@@ -307,8 +375,12 @@ const VideoCritique = ({
                           </>
                         ) : (
                           <>
-                            <span className={`grade-badge is-${meter.tone}`}>{category.grade}</span>
-                            <span className={`score-value is-${meter.tone}`}>{category.score}/10</span>
+                            <span className={`grade-badge is-${meter.tone}`}>
+                              {category.grade}
+                            </span>
+                            <span className={`score-value is-${meter.tone}`}>
+                              {category.score}/10
+                            </span>
                           </>
                         )}
                       </p>
@@ -317,7 +389,10 @@ const VideoCritique = ({
                       {placeholder ? (
                         PLACEHOLDER.note
                       ) : (
-                        <TimestampText text={category.explanation} onSeek={onSeek} />
+                        <TimestampText
+                          text={category.explanation}
+                          onSeek={onSeek}
+                        />
                       )}
                     </p>
                     <p className="tips-label">Try this</p>
@@ -340,11 +415,17 @@ const VideoCritique = ({
         </div>
       </section>
 
-      <section className="panel feedback-column chat-column" aria-labelledby="chat-heading">
+      <section
+        className="panel feedback-column chat-column"
+        aria-labelledby="chat-heading"
+      >
         <div className="feedback-head">
           <h2 id="chat-heading">{panels.chat.label}</h2>
           {panels.chat.badge ? (
-            <span className="count-badge" aria-label={`${panels.chat.badge} messages`}>
+            <span
+              className="count-badge"
+              aria-label={`${panels.chat.badge} messages`}
+            >
               {panels.chat.badge}
             </span>
           ) : null}
@@ -353,7 +434,9 @@ const VideoCritique = ({
           <div className="coach-stack">
             <h3>Ask about this recording</h3>
             {chatLocked ? (
-              <p className="status">Chat unlocks after your critique is ready.</p>
+              <p className="status">
+                Chat unlocks after your critique is ready.
+              </p>
             ) : messages.length === 0 ? (
               <p className="status">
                 Ask a follow-up about this recording. The conversation already
@@ -361,7 +444,11 @@ const VideoCritique = ({
               </p>
             ) : null}
             {showSuggestions ? (
-              <div className="chat-suggestions" role="group" aria-label="Suggested prompts">
+              <div
+                className="chat-suggestions"
+                role="group"
+                aria-label="Suggested prompts"
+              >
                 {suggestions.map((prompt) => (
                   <button
                     key={prompt}
@@ -428,7 +515,7 @@ const VideoCritique = ({
                     ? "Available after the critique"
                     : "Ask about a grade, a timestamp, or what to try next"
                 }
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => updateDraft(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
@@ -463,5 +550,23 @@ VideoCritique.propTypes = {
     kind: PropTypes.string,
     fieldId: PropTypes.string,
     jobDescription: PropTypes.string,
+  }),
+  sessionView: PropTypes.shape({
+    status: PropTypes.string,
+    phase: PropTypes.string,
+    critique: PropTypes.object,
+    error: PropTypes.shape({
+      kind: PropTypes.string,
+      message: PropTypes.string,
+      detail: PropTypes.string,
+    }),
+    messages: PropTypes.array,
+    draft: PropTypes.string,
+    chatStatus: PropTypes.string,
+    chatError: PropTypes.object,
+    liveReply: PropTypes.string,
+    onRetry: PropTypes.func,
+    onDraft: PropTypes.func,
+    onSend: PropTypes.func,
   }),
 };

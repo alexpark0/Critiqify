@@ -38,7 +38,7 @@ test("each field has its own question pool, and general behavioral keeps the sha
   assert.equal(INTERVIEW_FIELDS.length, 8);
   assert.deepEqual(
     INTERVIEW_FIELDS.map((field) => field.id),
-    ["software", "finance", "quant", "consulting", "behavioral", "product", "data", "marketing"],
+    ["behavioral", "finance", "quant", "consulting", "software", "product", "data", "marketing"],
   );
   const ids = [];
   for (const field of INTERVIEW_FIELDS) {

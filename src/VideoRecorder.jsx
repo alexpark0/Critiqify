@@ -63,6 +63,10 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     questionLocked = false,
     questionNote = "",
     leading = null,
+    restoredTake = null,
+    notes: notesProp,
+    onNotes,
+    onDiscard,
   },
   ref,
 ) {
@@ -70,14 +74,19 @@ const VideoRecorder = forwardRef(function VideoRecorder(
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
   const streamRef = useRef(null);
-  const recordedUrlRef = useRef(null);
+  const recordedUrlRef = useRef(restoredTake?.url || null);
+  const externalUrlRef = useRef(restoredTake?.url || "");
+  const notesControlled = typeof onNotes === "function";
 
   const [permission, setPermission] = useState(false);
   const [recordingStatus, setRecordingStatus] = useState("inactive");
-  const [recordedVideo, setRecordedVideo] = useState(null);
-  const [videoFile, setVideoFile] = useState(null);
-  const [date, setDate] = useState(null);
-  const [notes, setNotes] = useState("");
+  const [recordedVideo, setRecordedVideo] = useState(restoredTake?.url || null);
+  const [videoFile, setVideoFile] = useState(restoredTake?.file || null);
+  const [date, setDate] = useState(restoredTake?.id || null);
+  const [notesState, setNotesState] = useState(
+    notesControlled ? "" : notesProp || "",
+  );
+  const notes = notesControlled ? notesProp || "" : notesState;
   const [error, setError] = useState("");
   const [saveState, setSaveState] = useState("idle");
   const [saveError, setSaveError] = useState("");
@@ -105,9 +114,58 @@ const VideoRecorder = forwardRef(function VideoRecorder(
       const recorder = recorderRef.current;
       if (recorder && recorder.state !== "inactive") recorder.stop();
       stopStream(streamRef.current);
-      if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+      if (
+        recordedUrlRef.current &&
+        recordedUrlRef.current !== externalUrlRef.current
+      ) {
+        URL.revokeObjectURL(recordedUrlRef.current);
+      }
     };
   }, []);
+
+  const restoredUrl = restoredTake?.url || "";
+  const restoredId = restoredTake?.id || "";
+  const restoredFile = restoredTake?.file || null;
+
+  useEffect(() => {
+    if (demo) return;
+    if (!restoredUrl) {
+      // A locally finished take still owns its URL until the parent adopts it.
+      // Only drop the preview when the parent used to be showing one.
+      if (!externalUrlRef.current) return;
+      if (
+        recordedUrlRef.current &&
+        recordedUrlRef.current !== externalUrlRef.current
+      ) {
+        URL.revokeObjectURL(recordedUrlRef.current);
+      }
+      recordedUrlRef.current = null;
+      externalUrlRef.current = "";
+      setRecordedVideo(null);
+      setVideoFile(null);
+      setDate(null);
+      setSaveState("idle");
+      setSaveError("");
+      return;
+    }
+    if (
+      externalUrlRef.current === restoredUrl &&
+      recordedUrlRef.current === restoredUrl
+    )
+      return;
+    if (
+      recordedUrlRef.current &&
+      recordedUrlRef.current !== restoredUrl &&
+      recordedUrlRef.current !== externalUrlRef.current
+    ) {
+      URL.revokeObjectURL(recordedUrlRef.current);
+    }
+    externalUrlRef.current = restoredUrl;
+    recordedUrlRef.current = restoredUrl;
+    setRecordedVideo(restoredUrl);
+    setVideoFile(restoredFile);
+    setDate(restoredId);
+  }, [demo, restoredUrl, restoredId, restoredFile]);
 
   useEffect(() => {
     if (recordingStatus !== "recording") return undefined;
@@ -128,9 +186,13 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         if (!response.ok) throw new Error("missing demo");
         const blob = await response.blob();
         if (cancelled) return;
-        const typed = blob.type ? blob : new Blob([blob], { type: "video/webm" });
+        const typed = blob.type
+          ? blob
+          : new Blob([blob], { type: "video/webm" });
         const stamp = "10-26-2026-09.15.00";
-        const file = new File([typed], `${stamp}.webm`, { type: typed.type || "video/webm" });
+        const file = new File([typed], `${stamp}.webm`, {
+          type: typed.type || "video/webm",
+        });
         const url = URL.createObjectURL(typed);
         if (cancelled) {
           URL.revokeObjectURL(url);
@@ -186,13 +248,18 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         return;
       }
       releasePreview();
-      if (recordedUrlRef.current) {
+      if (
+        recordedUrlRef.current &&
+        recordedUrlRef.current !== externalUrlRef.current
+      ) {
         URL.revokeObjectURL(recordedUrlRef.current);
-        recordedUrlRef.current = null;
       }
+      recordedUrlRef.current = null;
+      externalUrlRef.current = "";
       setRecordedVideo(null);
       setVideoFile(null);
       setDate(null);
+      if (!notesControlled) setNotesState("");
       onRecordingReady?.(null);
       streamRef.current = stream;
       setPermission(true);
@@ -246,7 +313,10 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         setPermission(false);
         setRecordingStatus("inactive");
         const header = await readHeader(rawBlob);
-        const recordedType = recordingTypeFor(header, media.mimeType || preferredType);
+        const recordedType = recordingTypeFor(
+          header,
+          media.mimeType || preferredType,
+        );
         const videoBlob = new Blob(chunks, { type: recordedType });
         if (videoBlob.size < 256 || !looksLikeRecording(header, recordedType)) {
           if (!mountedRef.current) return;
@@ -256,9 +326,13 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         }
         const stamp = formatStamp();
         const videoUrl = URL.createObjectURL(videoBlob);
-        const file = new File([videoBlob], `${stamp}.${fileExtensionFor(recordedType)}`, {
-          type: recordedType,
-        });
+        const file = new File(
+          [videoBlob],
+          `${stamp}.${fileExtensionFor(recordedType)}`,
+          {
+            type: recordedType,
+          },
+        );
         if (!mountedRef.current) {
           URL.revokeObjectURL(videoUrl);
           return;
@@ -331,14 +405,19 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         session = await ensureSession();
       } catch {
         setSaveState("error");
-        setSaveError("Couldn't start a Critiqify session. Reload the page and try again.");
+        setSaveError(
+          "Couldn't start a Critiqify session. Reload the page and try again.",
+        );
         return;
       }
       // Storage policies only let a user write inside their own folder.
       const path = `${session.user.id}/${date}.${fileExtensionFor(file.type)}`;
       const { error: uploadError } = await supabase.storage
         .from(VIDEOS_BUCKET)
-        .upload(path, file, { contentType: normalizeVideoMimeType(file.type), upsert: false });
+        .upload(path, file, {
+          contentType: normalizeVideoMimeType(file.type),
+          upsert: false,
+        });
       if (uploadError) {
         setSaveState("error");
         setSaveError(
@@ -351,11 +430,20 @@ const VideoRecorder = forwardRef(function VideoRecorder(
       // The bucket is private, so this URL doesn't play anything. It's the
       // log's stable identifier (local scores match on it), and the Logs
       // page derives the storage path from it to create signed URLs.
-      const vidURL = supabase.storage.from(VIDEOS_BUCKET).getPublicUrl(path).data.publicUrl;
-      const insertError = await storeData(session.user.id, vidURL, noteText ?? "", date);
+      const vidURL = supabase.storage.from(VIDEOS_BUCKET).getPublicUrl(path)
+        .data.publicUrl;
+      const insertError = await storeData(
+        session.user.id,
+        vidURL,
+        noteText ?? "",
+        date,
+      );
       if (insertError) {
         // Don't leave an orphaned file behind if the log row was refused.
-        await supabase.storage.from(VIDEOS_BUCKET).remove([path]).catch(() => {});
+        await supabase.storage
+          .from(VIDEOS_BUCKET)
+          .remove([path])
+          .catch(() => {});
         setSaveState("error");
         setSaveError(
           isPolicyRejection(insertError)
@@ -374,8 +462,36 @@ const VideoRecorder = forwardRef(function VideoRecorder(
     }
   }
 
+  const updateNotes = (value) => {
+    if (notesControlled) onNotes(value);
+    else setNotesState(value);
+  };
+
+  const discardTake = () => {
+    if (saveState === "saving") return;
+    if (
+      recordedUrlRef.current &&
+      recordedUrlRef.current !== externalUrlRef.current
+    ) {
+      URL.revokeObjectURL(recordedUrlRef.current);
+    }
+    recordedUrlRef.current = null;
+    externalUrlRef.current = "";
+    setRecordedVideo(null);
+    setVideoFile(null);
+    setDate(null);
+    if (!notesControlled) setNotesState("");
+    setSaveState("idle");
+    setSaveError("");
+    onDiscard?.();
+  };
+
   const timerMode =
-    recordingStatus === "recording" ? "recording" : recordedVideo ? "playback" : "idle";
+    recordingStatus === "recording"
+      ? "recording"
+      : recordedVideo
+        ? "playback"
+        : "idle";
 
   return (
     <div className="recorder-stack">
@@ -427,10 +543,15 @@ const VideoRecorder = forwardRef(function VideoRecorder(
         )}
       </div>
       {!demo && !consented && !permission && recordingStatus !== "recording" ? (
-        <RecordingNotice onAccept={acceptNoticeAndOpenCamera} busy={isRequesting} />
+        <RecordingNotice
+          onAccept={acceptNoticeAndOpenCamera}
+          busy={isRequesting}
+        />
       ) : null}
       <div className="recorder-controls">
-        {(demo || consented) && !permission && recordingStatus !== "recording" ? (
+        {(demo || consented) &&
+        !permission &&
+        recordingStatus !== "recording" ? (
           <button
             onClick={getCameraPermission}
             type="button"
@@ -460,7 +581,7 @@ const VideoRecorder = forwardRef(function VideoRecorder(
               rows={3}
               placeholder="Enter notes here"
               value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+              onChange={(event) => updateNotes(event.target.value)}
             />
           </div>
           <div className="recorder-controls">
@@ -471,6 +592,14 @@ const VideoRecorder = forwardRef(function VideoRecorder(
               disabled={saveState === "saving"}
             >
               {saveState === "saving" ? "Saving…" : "Save"}
+            </button>
+            <button
+              className="button-quiet"
+              type="button"
+              onClick={discardTake}
+              disabled={saveState === "saving"}
+            >
+              Discard
             </button>
           </div>
           {saveState === "saving" ? (
@@ -511,4 +640,12 @@ VideoRecorder.propTypes = {
   questionLocked: PropTypes.bool,
   questionNote: PropTypes.string,
   leading: PropTypes.node,
+  restoredTake: PropTypes.shape({
+    url: PropTypes.string,
+    file: PropTypes.object,
+    id: PropTypes.string,
+  }),
+  notes: PropTypes.string,
+  onNotes: PropTypes.func,
+  onDiscard: PropTypes.func,
 };

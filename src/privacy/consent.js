@@ -4,7 +4,7 @@
 // see again (for example, a new place recordings are sent).
 
 export const CONSENT_KEY = "critiqify.recordingConsent";
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 
 function defaultStorage() {
   try {
