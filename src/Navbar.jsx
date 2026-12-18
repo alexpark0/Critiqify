@@ -9,7 +9,8 @@ const Navbar = () => {
     <nav className="navbar" aria-label="Primary">
       <div className="navbar-left">
         <NavLink to="/" end className="navbar-brand">
-          Critiqify
+          <img className="navbar-mark" src="/logo.svg" alt="" />
+          <span className="navbar-word">Critiqify</span>
         </NavLink>
       </div>
       <div className="navbar-right">
