@@ -6,7 +6,7 @@
   flex-wrap: wrap;
   width: 100%;
   max-width: 100%;
-  padding: 10px 18px;
+  padding: 10px var(--page-inset);
   min-height: var(--nav-h);
   position: sticky;
   top: 0;
@@ -76,7 +76,7 @@
 
 @media (max-width: 520px) {
   .navbar {
-    padding: 8px 12px;
+    padding: 8px var(--page-inset);
   }
 
   .nav-link {

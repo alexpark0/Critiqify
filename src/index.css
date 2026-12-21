@@ -25,6 +25,14 @@
   --warn: #5A322A;
   --warn-tint: rgba(228, 164, 153, 0.55);
   --nav-h: 68px;
+  /* Shared page frame. Outer max matches a 1440px SaaS container; gutters
+     step up with the viewport so content stays inset on desktop. */
+  --page-max: 1440px;
+  --page-gutter: 16px;
+  --page-inset: max(
+    var(--page-gutter),
+    calc((100% - var(--page-max)) / 2 + var(--page-gutter))
+  );
   --font: "Lexend", "Noto Sans Display", sans-serif;
   --shadow: 0 10px 28px rgba(90, 50, 42, 0.08);
   color-scheme: light;
@@ -306,8 +314,26 @@ textarea {
 }
 
 .page-message {
-  width: min(640px, calc(100% - 32px));
+  width: min(640px, calc(100% - 2 * var(--page-gutter)));
   margin: 48px auto;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-gutter: 60px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --page-gutter: 80px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

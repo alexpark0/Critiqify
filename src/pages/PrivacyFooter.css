@@ -2,13 +2,14 @@
   scroll-margin-top: calc(var(--nav-h) + 12px);
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 28px 24px 22px;
+  padding: 28px 0 22px;
   text-align: left;
 }
 
 .privacy-footer-inner {
-  width: 100%;
+  width: min(var(--page-max), 100%);
   margin: 0 auto;
+  padding-inline: var(--page-gutter);
   color: var(--text-soft);
   font-size: 0.8125rem;
   line-height: 1.65;

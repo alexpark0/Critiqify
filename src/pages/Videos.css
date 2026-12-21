@@ -1,5 +1,5 @@
 .logs-page {
-  width: min(1100px, calc(100% - 32px));
+  width: min(1100px, calc(100% - 2 * var(--page-gutter)));
   margin: 0 auto;
   padding: 28px 0 64px;
 }
@@ -269,7 +269,7 @@
 
 @media (max-width: 640px) {
   .logs-page {
-    width: min(100% - 20px, 1100px);
+    width: min(100% - 2 * var(--page-gutter), 1100px);
   }
 }
 
