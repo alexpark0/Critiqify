@@ -1,41 +1,29 @@
 import "./LandingPage.css";
 import { useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { IoIosArrowDown } from "react-icons/io";
-import PrivacyFooter from "./PrivacyFooter";
+import { FiBarChart2, FiFileText, FiMessageCircle, FiVideo } from "react-icons/fi";
 
 const steps = [
   {
     title: "Get a sample question",
     body: "Choose a field or paste a job description, then get a question that fits.",
-    image: "/landing/sample-question.webp",
-    alt: "Practice teleprompter showing a sample interview question",
-    width: 1056,
-    height: 334,
+    icon: FiFileText,
   },
   {
     title: "Record your answer",
     body: "Turn on the camera and microphone, then capture your response.",
-    image: "/landing/recorder.webp",
-    alt: "Recorded practice answer with the playback scrubber and timeline markers",
-    width: 992,
-    height: 558,
+    icon: FiVideo,
   },
   {
     title: "Get your graded critique",
     body: "See cadence, eye contact, filler words, and intonation, with notes on specific moments.",
-    image: "/landing/critique.webp",
-    alt: "Cadence scorecard with a B grade, timestamped notes, and a tip",
-    width: 606,
-    height: 808,
+    icon: FiBarChart2,
   },
   {
     title: "Chat with the AI",
     body: "Ask follow-ups about this recording and dig deeper into the feedback.",
-    image: "/landing/chat.webp",
-    alt: "Coach chat answering a follow-up about this recording",
-    width: 682,
-    height: 1152,
+    icon: FiMessageCircle,
   },
 ];
 
@@ -46,13 +34,26 @@ const scores = [
   { name: "Intonation", grade: "B", score: 8, tone: "strong" },
 ];
 
+const moments = [
+  { time: "0:11", label: "Cadence", detail: "The pace picks up while the fix is described." },
+  { time: "0:22", label: "Eye contact", detail: "Eyes drop from the camera through the example." },
+  { time: "0:24", label: "Filler words", detail: "A stretch of “uh” while the result is found." },
+  { time: "0:34", label: "Cadence", detail: "The close slows down and is easier to follow." },
+];
+
 const LandingPage = () => {
   const { hash } = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (hash !== "#privacy") return;
-    document.getElementById("privacy")?.scrollIntoView();
-  }, [hash]);
+    if (hash === "#privacy") {
+      navigate("/privacy", { replace: true });
+      return;
+    }
+    if (!hash) return;
+    const target = document.getElementById(hash.slice(1));
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hash, navigate]);
 
   const scrollToHowTo = () => {
     document.getElementById("how-to")?.scrollIntoView({ behavior: "smooth" });
@@ -60,7 +61,11 @@ const LandingPage = () => {
 
   return (
     <div className="landing">
-      <section className="hero" aria-labelledby="hero-title">
+      <section
+        className="hero"
+        id="overview"
+        aria-labelledby="hero-title"
+      >
         <div className="hero-bg" aria-hidden="true" />
         <div className="hero-overlay" aria-hidden="true" />
         <div className="hero-layout fade-in">
@@ -116,6 +121,7 @@ const LandingPage = () => {
           <span className="sr-only">Scroll to how to use</span>
         </button>
       </section>
+
       <section className="how-to" id="how-to" aria-labelledby="how-to-title">
         <div className="how-to-bg" aria-hidden="true" />
         <div className="how-to-overlay" aria-hidden="true" />
@@ -126,32 +132,123 @@ const LandingPage = () => {
             answer.
           </p>
           <ol className="how-steps">
-            {steps.map((step, index) => (
-              <li key={step.title}>
-                <figure className="how-step-shot">
-                  <img
-                    src={step.image}
-                    alt={step.alt}
-                    width={step.width}
-                    height={step.height}
-                  />
-                </figure>
-                <div className="how-step-copy">
-                  <span className="how-step-index" aria-hidden="true">
-                    {index + 1}
+            {steps.map((step, index) => {
+              const Icon = step.icon;
+              return (
+                <li key={step.title}>
+                  <span className="how-step-icon" aria-hidden="true">
+                    <Icon />
                   </span>
-                  <h3>{step.title}</h3>
-                  <p>{step.body}</p>
-                </div>
-              </li>
-            ))}
+                  <div className="how-step-copy">
+                    <p className="how-step-kicker">Step {index + 1}</p>
+                    <h3>{step.title}</h3>
+                    <p>{step.body}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
           <Link to="/practice" className="button how-to-action">
             Start practicing
           </Link>
         </div>
       </section>
-      <PrivacyFooter />
+
+      <section
+        className="deep-dive"
+        id="feedback"
+        aria-labelledby="feedback-title"
+      >
+        <div className="deep-dive-inner">
+          <h2 id="feedback-title">Critique and Coach Chat</h2>
+          <p className="deep-dive-lede">
+            After a take, the critique grades the delivery and points at the
+            moments behind each score. Coach Chat then answers follow-ups about
+            that same recording.
+          </p>
+          <div className="deep-dive-grid">
+            <article className="deep-card">
+              <h3>Critique</h3>
+              <p>
+                Each take is scored for cadence, eye contact, filler words, and
+                intonation. Notes and tips point at the timestamps where those
+                moments show up.
+              </p>
+              <div className="critique-preview">
+                <p className="preview-kicker">Sample breakdown</p>
+                <p className="preview-summary">
+                  You answer in a clear arc and sound engaged at the end, but
+                  the middle speeds up and picks up fillers while your eyes
+                  leave the camera.
+                </p>
+                <ul className="score-rows">
+                  {scores.map((item) => (
+                    <li className="score-row" key={item.name}>
+                      <span className="score-name">{item.name}</span>
+                      <span
+                        className={`score-meter is-${item.tone}`}
+                        role="img"
+                        aria-label={`${item.name} ${item.score} out of 10`}
+                      >
+                        <span style={{ width: `${item.score * 10}%` }} />
+                      </span>
+                      <span className={`score-grade is-${item.tone}`}>
+                        {item.grade}
+                      </span>
+                      <span className={`score-value is-${item.tone}`}>
+                        {item.score}/10
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <ul className="moment-list">
+                  {moments.map((moment) => (
+                    <li key={`${moment.time}-${moment.label}`}>
+                      <span className="score-time">{moment.time}</span>
+                      <span>
+                        <strong>{moment.label}.</strong> {moment.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </article>
+
+            <article className="deep-card">
+              <h3>Coach Chat</h3>
+              <p>
+                Ask why a grade landed where it did, or what to try at a
+                flagged moment. The conversation already includes the video and
+                the critique.
+              </p>
+              <div className="chat-preview" aria-label="Sample coach chat">
+                <p className="preview-kicker">Sample conversation</p>
+                <div className="chat-preview-bubble is-user">
+                  <span>You</span>
+                  <p>Why did this grade land where it did?</p>
+                </div>
+                <div className="chat-preview-bubble is-model">
+                  <span>Gemini</span>
+                  <p>
+                    You start steady, then rush from about{" "}
+                    <span className="score-time">0:11</span> to{" "}
+                    <span className="score-time">0:19</span>. Slow that stretch,
+                    bring your eyes back to the lens after{" "}
+                    <span className="score-time">0:22</span>, and swap the
+                    “uh” stretch from <span className="score-time">0:24</span>{" "}
+                    to <span className="score-time">0:29</span> for a short
+                    pause.
+                  </p>
+                </div>
+                <p className="chat-preview-hint">
+                  Follow-ups stay on this recording, including a grade, a
+                  timestamp, or what to try next.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

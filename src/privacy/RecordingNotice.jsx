@@ -3,7 +3,7 @@ import { RECORDING_RETENTION_DAYS } from "../lib/supabaseConfig.js";
 
 /**
  * Shown in place of the camera button until this browser has read it.
- * Keep it in step with the landing-page privacy notice, and bump
+ * Keep it in step with the privacy page, and bump
  * CONSENT_VERSION in consent.js when the substance changes.
  */
 const RecordingNotice = ({ onAccept, busy = false }) => (
