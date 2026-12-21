@@ -50,6 +50,10 @@
   flex: none;
 }
 
+.navbar-brand {
+  transition: color 0.18s ease;
+}
+
 .navbar-brand:hover {
   color: var(--accent-fill);
 }
@@ -61,6 +65,10 @@
   text-decoration: none;
   padding: 8px 12px;
   border-radius: 999px;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .nav-link:hover {

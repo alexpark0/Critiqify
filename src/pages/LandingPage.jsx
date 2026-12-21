@@ -1,5 +1,5 @@
 import "./LandingPage.css";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { IoIosArrowDown } from "react-icons/io";
 import { FiBarChart2, FiFileText, FiMessageCircle, FiVideo } from "react-icons/fi";
@@ -41,9 +41,23 @@ const moments = [
   { time: "0:34", label: "Cadence", detail: "The close slows down and is easier to follow." },
 ];
 
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function scrollBehavior() {
+  return prefersReducedMotion() ? "auto" : "smooth";
+}
+
 const LandingPage = () => {
   const { hash } = useLocation();
   const navigate = useNavigate();
+  const landingRef = useRef(null);
+  const [motionReady] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
 
   useEffect(() => {
     if (hash === "#privacy") {
@@ -52,15 +66,52 @@ const LandingPage = () => {
     }
     if (!hash) return;
     const target = document.getElementById(hash.slice(1));
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    target?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, [hash, navigate]);
 
+  useEffect(() => {
+    const root = landingRef.current;
+    if (!root) return undefined;
+
+    const reveals = [...root.querySelectorAll("[data-reveal]")];
+    const meters = [...root.querySelectorAll("[data-meters]")];
+
+    if (!motionReady) {
+      reveals.forEach((node) => node.classList.add("is-visible"));
+      meters.forEach((node) => node.classList.add("meters-ready"));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-visible");
+          if (entry.target.hasAttribute("data-meters")) {
+            entry.target.classList.add("meters-ready");
+          }
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.18, rootMargin: "0px 0px -6% 0px" },
+    );
+
+    reveals.forEach((node) => observer.observe(node));
+    meters.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [motionReady]);
+
   const scrollToHowTo = () => {
-    document.getElementById("how-to")?.scrollIntoView({ behavior: "smooth" });
+    document
+      .getElementById("how-to")
+      ?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   };
 
   return (
-    <div className="landing">
+    <div
+      className={motionReady ? "landing motion-ready" : "landing"}
+      ref={landingRef}
+    >
       <section
         className="hero"
         id="overview"
@@ -84,10 +135,14 @@ const LandingPage = () => {
               Start practicing
             </Link>
           </div>
-          <aside className="score-preview" aria-label="Sample critique">
+          <aside
+            className="score-preview"
+            aria-label="Sample critique"
+            data-meters=""
+          >
             <p className="score-preview-kicker">Sample critique</p>
             <ul className="score-rows">
-              {scores.map((item) => (
+              {scores.map((item, index) => (
                 <li className="score-row" key={item.name}>
                   <span className="score-name">{item.name}</span>
                   <span
@@ -95,7 +150,12 @@ const LandingPage = () => {
                     role="img"
                     aria-label={`${item.name} ${item.score} out of 10`}
                   >
-                    <span style={{ width: `${item.score * 10}%` }} />
+                    <span
+                      style={{
+                        "--meter": item.score / 10,
+                        "--meter-index": index,
+                      }}
+                    />
                   </span>
                   <span className={`score-grade is-${item.tone}`}>
                     {item.grade}
@@ -126,16 +186,23 @@ const LandingPage = () => {
         <div className="how-to-bg" aria-hidden="true" />
         <div className="how-to-overlay" aria-hidden="true" />
         <div className="how-to-inner">
-          <h2 id="how-to-title">How to use</h2>
-          <p className="how-to-lede">
-            Four steps from a practice question to a conversation about your
-            answer.
-          </p>
+          <div className="reveal" data-reveal="">
+            <h2 id="how-to-title">How to use</h2>
+            <p className="how-to-lede">
+              Four steps from a practice question to a conversation about your
+              answer.
+            </p>
+          </div>
           <ol className="how-steps">
             {steps.map((step, index) => {
               const Icon = step.icon;
               return (
-                <li key={step.title}>
+                <li
+                  key={step.title}
+                  className="reveal"
+                  data-reveal=""
+                  style={{ "--reveal-delay": `${index * 70}ms` }}
+                >
                   <span className="how-step-icon" aria-hidden="true">
                     <Icon />
                   </span>
@@ -148,7 +215,11 @@ const LandingPage = () => {
               );
             })}
           </ol>
-          <Link to="/practice" className="button how-to-action">
+          <Link
+            to="/practice"
+            className="button how-to-action reveal"
+            data-reveal=""
+          >
             Start practicing
           </Link>
         </div>
@@ -160,14 +231,20 @@ const LandingPage = () => {
         aria-labelledby="feedback-title"
       >
         <div className="deep-dive-inner">
-          <h2 id="feedback-title">Critique and Coach Chat</h2>
-          <p className="deep-dive-lede">
-            After a take, the critique grades the delivery and points at the
-            moments behind each score. Coach Chat then answers follow-ups about
-            that same recording.
-          </p>
+          <div className="reveal" data-reveal="">
+            <h2 id="feedback-title">Critique and Coach Chat</h2>
+            <p className="deep-dive-lede">
+              After a take, the critique grades the delivery and points at the
+              moments behind each score. Coach Chat then answers follow-ups
+              about that same recording.
+            </p>
+          </div>
           <div className="deep-dive-grid">
-            <article className="deep-card">
+            <article
+              className="deep-card reveal"
+              data-reveal=""
+              data-meters=""
+            >
               <h3>Critique</h3>
               <p>
                 Each take is scored for cadence, eye contact, filler words, and
@@ -182,7 +259,7 @@ const LandingPage = () => {
                   leave the camera.
                 </p>
                 <ul className="score-rows">
-                  {scores.map((item) => (
+                  {scores.map((item, index) => (
                     <li className="score-row" key={item.name}>
                       <span className="score-name">{item.name}</span>
                       <span
@@ -190,7 +267,12 @@ const LandingPage = () => {
                         role="img"
                         aria-label={`${item.name} ${item.score} out of 10`}
                       >
-                        <span style={{ width: `${item.score * 10}%` }} />
+                        <span
+                          style={{
+                            "--meter": item.score / 10,
+                            "--meter-index": index,
+                          }}
+                        />
                       </span>
                       <span className={`score-grade is-${item.tone}`}>
                         {item.grade}
@@ -214,7 +296,11 @@ const LandingPage = () => {
               </div>
             </article>
 
-            <article className="deep-card">
+            <article
+              className="deep-card reveal"
+              data-reveal=""
+              style={{ "--reveal-delay": "90ms" }}
+            >
               <h3>Coach Chat</h3>
               <p>
                 Ask why a grade landed where it did, or what to try at a

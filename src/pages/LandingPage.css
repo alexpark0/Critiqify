@@ -135,8 +135,11 @@
 
 .score-meter > span {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
+  transform: scaleX(var(--meter, 1));
+  transform-origin: left center;
 }
 
 .score-meter.is-strong > span {
@@ -225,12 +228,20 @@
   border: 2px solid #B8B9B2;
   font-size: 1.6rem;
   box-shadow: 0 8px 20px rgba(90, 50, 42, 0.08);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .scroll-cue:hover {
   color: #5A322A;
   border-color: #BC7B6F;
   background: #E4A499;
+  transform: translateX(-50%) translateY(2px);
+  box-shadow: 0 12px 24px rgba(90, 50, 42, 0.12);
 }
 
 @keyframes fadeInFromAbove {
@@ -307,8 +318,22 @@
   grid-template-columns: 52px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
-  padding: 18px 4px;
+  padding: 18px 10px;
+  border-radius: 16px;
   border-bottom: 1px solid rgba(184, 185, 178, 0.9);
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.how-steps > li:hover {
+  background: rgba(250, 249, 246, 0.62);
+}
+
+.how-steps > li:hover .how-step-icon {
+  transform: translateY(-2px);
+  border-color: #BC7B6F;
+  box-shadow: 0 12px 22px rgba(90, 50, 42, 0.1);
 }
 
 .how-steps > li:last-child {
@@ -326,6 +351,10 @@
   color: #9E5F54;
   font-size: 1.35rem;
   box-shadow: 0 8px 18px rgba(90, 50, 42, 0.06);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .how-step-kicker {
@@ -399,6 +428,87 @@
   background: rgba(244, 243, 239, 0.96);
   border: 1px solid #B8B9B2;
   box-shadow: 0 12px 28px rgba(90, 50, 42, 0.06);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.deep-card:hover,
+.landing.motion-ready .deep-card.reveal.is-visible:hover {
+  transform: translateY(-3px);
+  border-color: #BC7B6F;
+  box-shadow: 0 18px 34px rgba(90, 50, 42, 0.1);
+}
+
+.score-preview {
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.score-preview:hover {
+  transform: translateY(-3px);
+  border-color: #BC7B6F;
+  box-shadow: 0 26px 50px rgba(90, 50, 42, 0.14);
+}
+
+.landing .button {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.landing .button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(90, 50, 42, 0.16);
+}
+
+@keyframes revealUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing.motion-ready .reveal:not(.is-visible) {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  .landing.motion-ready .reveal.is-visible {
+    animation: revealUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--reveal-delay, 0ms);
+  }
+
+  .landing.motion-ready [data-meters]:not(.meters-ready) .score-meter > span {
+    transform: scaleX(0);
+  }
+
+  .landing.motion-ready [data-meters].meters-ready .score-meter > span {
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--meter-index, 0) * 70ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .score-meter > span {
+    opacity: 1;
+    transform: none;
+  }
+
+  .score-meter > span {
+    transform: scaleX(var(--meter, 1));
+  }
 }
 
 .deep-card h3 {
