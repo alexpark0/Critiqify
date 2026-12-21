@@ -1,5 +1,5 @@
 .context-page {
-  width: min(920px, calc(100% - 32px));
+  width: min(920px, calc(100% - 2 * var(--page-gutter)));
   margin: 0 auto;
   padding: 16px 0 40px;
   text-align: left;
@@ -174,7 +174,7 @@ button.chip-change:hover {
 
 @media (max-width: 720px) {
   .context-page {
-    width: min(100% - 20px, 920px);
+    width: min(100% - 2 * var(--page-gutter), 920px);
     padding-top: 20px;
   }
 

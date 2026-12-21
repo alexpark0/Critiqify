@@ -12,6 +12,8 @@ import LandingPage from "./pages/LandingPage";
 import RecordPage from "./pages/RecordPage";
 import Navbar from "./Navbar";
 import Logs from "./pages/Videos";
+import PrivacyPage from "./pages/PrivacyPage";
+import SiteFooter from "./pages/SiteFooter";
 import PracticeAttemptProvider from "./practice/PracticeAttemptProvider.jsx";
 
 const titles = {
@@ -19,8 +21,7 @@ const titles = {
   "/practice": "Practice · Critiqify",
   "/record": "Practice · Critiqify",
   "/logs": "Logs · Critiqify",
-  // /privacy redirects home. Keep this so the title doesn't flash as missing.
-  "/privacy": "Critiqify",
+  "/privacy": "Privacy · Critiqify",
 };
 
 const LegacyRecordRedirect = () => {
@@ -36,6 +37,23 @@ const DocumentTitle = () => {
   }, [pathname]);
 
   return null;
+};
+
+const ScrollManager = () => {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+
+  return null;
+};
+
+const PageFooter = () => {
+  const { pathname } = useLocation();
+  if (pathname === "/" || pathname === "/privacy") return <SiteFooter />;
+  return <footer className="site-footer" aria-hidden="true" />;
 };
 
 const NotFound = () => {
@@ -55,6 +73,7 @@ const App = () => {
     <PracticeAttemptProvider>
       <Router>
         <DocumentTitle />
+        <ScrollManager />
         <a className="skip-link" href="#main">
           Skip to content
         </a>
@@ -65,16 +84,11 @@ const App = () => {
             <Route path="/practice" element={<RecordPage />} />
             <Route path="/record" element={<LegacyRecordRedirect />} />
             <Route path="/logs" element={<Logs />} />
-            <Route
-              path="/privacy"
-              element={
-                <Navigate to={{ pathname: "/", hash: "#privacy" }} replace />
-              }
-            />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
-        <footer className="site-footer" aria-hidden="true" />
+        <PageFooter />
       </Router>
     </PracticeAttemptProvider>
   );

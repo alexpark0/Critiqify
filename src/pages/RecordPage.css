@@ -1,5 +1,5 @@
 .record-page {
-  width: min(1180px, calc(100% - 32px));
+  width: min(1180px, calc(100% - 2 * var(--page-gutter)));
   margin: 0 auto;
   padding: 28px 0 64px;
 }
@@ -414,16 +414,16 @@ button.timeline-marker:focus-visible .marker-tip {
 
   body:has(.record-page) .site-footer {
     flex: 0 0 16px;
-    width: min(1480px, calc(100% - 32px));
+    width: min(var(--page-max), 100%);
     height: 16px;
     margin: 0 auto;
-    padding: 0;
+    padding: 0 var(--page-gutter);
     border-top: 0;
     line-height: 16px;
   }
 
   .record-page {
-    width: min(1480px, calc(100% - 32px));
+    width: min(var(--page-max), 100%);
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
@@ -431,7 +431,7 @@ button.timeline-marker:focus-visible .marker-tip {
     display: flex;
     flex-direction: column;
     /* Same 16px as the column gap and the footer band under the panels. */
-    padding: 16px 0 0;
+    padding: 16px var(--page-gutter) 0;
     overflow: visible;
   }
 
@@ -539,7 +539,7 @@ button.timeline-marker:focus-visible .marker-tip {
 
 @media (max-width: 640px) {
   .record-page {
-    width: min(100% - 20px, 1180px);
+    width: min(100% - 2 * var(--page-gutter), 1180px);
     padding-top: 20px;
   }
 
